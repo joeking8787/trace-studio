@@ -108,8 +108,9 @@ export default function App() {
     if (!file) return;
     run('Turning it into a stencil…', async () => {
       const photo = await normalizePhoto(file);
-      const sketch = await makeSketch(photo, DEFAULT_SKETCH);
-      const rec: PictureRecord = { id: newId(), name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch, sketchParams: DEFAULT_SKETCH };
+      const id = newId();
+      const sketch = await makeSketch(photo, DEFAULT_SKETCH, id);
+      const rec: PictureRecord = { id, name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch, sketchParams: DEFAULT_SKETCH };
       await putPicture(rec);
       await refresh();
       setTrace(newTrace({ kind: 'sketch', recordId: rec.id }));

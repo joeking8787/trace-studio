@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createEngine, handleRequest, type EngineIO, type Response } from '../lib/outline/engine';
+import { sketchAlpha } from '../lib/sketch';
+import { noiseSquareInFrame } from './helpers/fixtures';
+
+const px = noiseSquareInFrame();
+const photo = new Blob(['photo']);
+const fakeIO = (): EngineIO & { decodes: number } => {
+  const io = {
+    decodes: 0,
+    decode: vi.fn(async () => {
+      io.decodes++;
+      return px;
+    }),
+    encode: vi.fn(async () => new Blob(['png'], { type: 'image/png' })),
+  };
+  return io;
+};
+const opts = { darkness: 72, smoothness: 45, style: 'bold' as const };
+
+describe('outline engine', () => {
+  it('renders what sketchAlpha gives, decoding each picture once', async () => {
+    const io = fakeIO();
+    const e = createEngine(io);
+    expect((await e.render(1, 'a', photo, opts))!.alpha).toEqual(sketchAlpha(px, opts));
+    await e.render(2, 'a', photo, { ...opts, darkness: 10 });
+    expect(io.decodes).toBe(1);
+  });
+
+  it('decodes once when two requests for a new picture come together', async () => {
+    const io = fakeIO();
+    const e = createEngine(io);
+    await Promise.all([e.render(1, 'a', photo, opts), e.render(2, 'a', photo, { ...opts, lock: true })]);
+    expect(io.decodes).toBe(1);
+  });
+
+  it('skips a render once a newer one for the same picture is waiting', async () => {
+    const e = createEngine(fakeIO());
+    const [first, second] = await Promise.all([
+      e.render(1, 'a', photo, { ...opts, darkness: 10 }),
+      e.render(2, 'a', photo, { ...opts, darkness: 90 }),
+    ]);
+    expect(first).toBeNull();
+    expect(second!.alpha).toEqual(sketchAlpha(px, { ...opts, darkness: 90 }));
+  });
+
+  it('a Lock render does not replace a normal one', async () => {
+    const e = createEngine(fakeIO());
+    const [normal, lock] = await Promise.all([e.render(1, 'a', photo, opts), e.render(2, 'a', photo, { ...opts, lock: true })]);
+    expect(normal).not.toBeNull();
+    expect(lock).not.toBeNull();
+  });
+
+  it('answers requests as worker messages, transferring the mask', async () => {
+    const e = createEngine(fakeIO());
+    const out: [Response, Transferable[] | undefined][] = [];
+    await handleRequest(e, { type: 'render', id: 7, key: 'a', photo, params: opts }, (r, t) => out.push([r, t]));
+    const [res, transfer] = out[0];
+    expect(res.type).toBe('mask');
+    if (res.type === 'mask') expect(transfer).toEqual([res.mask.alpha.buffer]);
+
+    await handleRequest(e, { type: 'png', id: 8, mask: { width: 1, height: 1, alpha: new Uint8ClampedArray(1) } }, (r) => out.push([r, undefined]));
+    expect(out[1][0]).toMatchObject({ type: 'png', id: 8 });
+  });
+
+  it('reports a picture that cannot be opened', async () => {
+    const e = createEngine({ decode: async () => { throw new Error('Could not open that picture'); }, encode: async () => new Blob() });
+    const out: Response[] = [];
+    await handleRequest(e, { type: 'render', id: 1, key: 'a', photo, params: opts }, (r) => out.push(r));
+    expect(out).toEqual([{ type: 'error', id: 1, message: 'Could not open that picture' }]);
+  });
+});
