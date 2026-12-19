@@ -163,3 +163,14 @@ describe('bridgeGaps', () => {
     expect(ends).toBe(0);
   });
 });
+
+import { breakBlocks } from '../lib/outline/morph';
+
+describe('breakBlocks', () => {
+  it('opens a 2×2 block where two lines cross, keeping both lines connected', () => {
+    const { w, h, m } = grid(['......', '..#...', '..##..', '..##..', '...#..', '......']);
+    breakBlocks(m, w, h);
+    expect(has2x2(m, w, h)).toBe(false);
+    expect(countComponents(m, w, h)).toBe(1);
+  });
+});

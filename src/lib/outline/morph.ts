@@ -7,7 +7,7 @@ export type Bytes = Uint8ClampedArray<ArrayBuffer>;
  * pixels outside counting as 0, but separable: rows use van Herk/Gil-Werman (O(1) per pixel
  * for any r), columns combine whole rows so memory is read in order.
  */
-export function maxFilter(src: Uint8ClampedArray, w: number, h: number, r: number): Bytes {
+export function maxFilter(src: Uint8Array | Uint8ClampedArray, w: number, h: number, r: number): Bytes {
   const out = new Uint8ClampedArray(src.length);
   if (r < 1) {
     out.set(src);
@@ -35,7 +35,7 @@ export function maxFilter(src: Uint8ClampedArray, w: number, h: number, r: numbe
 }
 
 /** res[i] = max(a[i-r..i+r]) for i in [0, n), with zeros outside. `g`, `hh` are scratch of n+2r. */
-function max1d(a: Uint8ClampedArray, n: number, r: number, g: Uint8ClampedArray, hh: Uint8ClampedArray, res: Uint8ClampedArray) {
+function max1d(a: Uint8Array | Uint8ClampedArray, n: number, r: number, g: Uint8ClampedArray, hh: Uint8ClampedArray, res: Uint8ClampedArray) {
   const k = 2 * r + 1;
   const m = n + 2 * r; // padded length: index j holds a[j - r], zeros outside
   // g: running max from the start of each block of k; hh: running max from the end of each block.
@@ -160,6 +160,23 @@ export const binary = (m: ArrayLike<number>) => {
   return out;
 };
 
+/** Zhang–Suen deletion rule for each 8-neighbour pattern (bit k = neighbour P2..P9), per sub-step. */
+const ZS = [0, 1].map((step) => {
+  const lut = new Uint8Array(256);
+  for (let code = 0; code < 256; code++) {
+    const p = (k: number) => (code >> k) & 1; // p(0) = P2 (north), clockwise to p(7) = P9
+    const b = p(0) + p(1) + p(2) + p(3) + p(4) + p(5) + p(6) + p(7);
+    if (b < 2 || b > 6) continue;
+    let a = 0;
+    for (let k = 0; k < 8; k++) if (!p(k) && p((k + 1) % 8)) a++;
+    if (a !== 1) continue;
+    const [p2, p4, p6, p8] = [p(0), p(2), p(4), p(6)];
+    if (step === 0 ? (p2 && p4 && p6) || (p4 && p6 && p8) : (p2 && p4 && p8) || (p2 && p6 && p8)) continue;
+    lut[code] = 1;
+  }
+  return lut;
+});
+
 /**
  * Zhang–Suen thinning: shrinks every stroke to a 1 px centreline, keeping it connected.
  * Followed by a pass that removes the leftover corner pixels of 2-px staircases.
@@ -167,37 +184,39 @@ export const binary = (m: ArrayLike<number>) => {
 export function thin(m: ArrayLike<number>, w: number, h: number): Uint8Array {
   const W = w + 2;
   const img = new Uint8Array(W * (h + 2));
-  let live: number[] = [];
+  let count = 0;
+  for (let i = 0; i < m.length; i++) if (m[i]) count++;
+  let live = new Int32Array(count);
+  count = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!m[y * w + x]) continue;
     const i = (y + 1) * W + x + 1;
     img[i] = 1;
-    live.push(i);
+    live[count++] = i;
   }
   const N = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1]; // P2..P9 clockwise from north
-  const del: number[] = [];
+  const code = (i: number) =>
+    img[i - W] | (img[i - W + 1] << 1) | (img[i + 1] << 2) | (img[i + W + 1] << 3)
+    | (img[i + W] << 4) | (img[i + W - 1] << 5) | (img[i - 1] << 6) | (img[i - W - 1] << 7);
+  const del = new Int32Array(count);
   let changed = true;
   while (changed) {
     changed = false;
     for (let step = 0; step < 2; step++) {
-      del.length = 0;
-      for (const i of live) {
-        if (!img[i]) continue;
-        const p2 = img[i + N[0]], p3 = img[i + N[1]], p4 = img[i + N[2]], p5 = img[i + N[3]];
-        const p6 = img[i + N[4]], p7 = img[i + N[5]], p8 = img[i + N[6]], p9 = img[i + N[7]];
-        const b = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
-        if (b < 2 || b > 6) continue;
-        const a = (+(!p2 && p3)) + (+(!p3 && p4)) + (+(!p4 && p5)) + (+(!p5 && p6))
-          + (+(!p6 && p7)) + (+(!p7 && p8)) + (+(!p8 && p9)) + (+(!p9 && p2));
-        if (a !== 1) continue;
-        if (step === 0 ? (p2 && p4 && p6) || (p4 && p6 && p8) : (p2 && p4 && p8) || (p2 && p6 && p8)) continue;
-        del.push(i);
+      const lut = ZS[step];
+      let nd = 0;
+      for (let k = 0; k < count; k++) {
+        const i = live[k];
+        if (img[i] && lut[code(i)]) del[nd++] = i;
       }
-      if (del.length) changed = true;
-      for (const i of del) img[i] = 0;
+      if (nd) changed = true;
+      for (let k = 0; k < nd; k++) img[del[k]] = 0;
     }
-    live = live.filter((i) => img[i]);
+    let kept = 0;
+    for (let k = 0; k < count; k++) if (img[live[k]]) live[kept++] = live[k];
+    count = kept;
   }
+  live = live.subarray(0, count);
   // Staircase clean-up: drop a pixel whose removal keeps its neighbours connected and that
   // sits in an L of three (two 4-neighbours at a right angle with the diagonal between empty).
   for (const i of live) {
@@ -346,6 +365,41 @@ export function bridgeGaps(m: Uint8Array, w: number, h: number, maxGap: number):
     }
     used.add(e);
     used.add(target);
+  }
+  return m;
+}
+
+/**
+ * Removes one pixel from every fully inked 2×2 block (left where many lines meet), choosing
+ * one whose neighbours stay connected without it. Changes `m` in place.
+ */
+export function breakBlocks(m: Uint8Array, w: number, h: number): Uint8Array {
+  const ring = [-w - 1, -w, -w + 1, 1, w + 1, w, w - 1, -1]; // clockwise
+  const removable = (i: number) => {
+    const x = i % w, y = (i - x) / w;
+    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) return false;
+    // Neighbours stay connected if the inked ones form one run round the ring, where a
+    // run may also jump a corner between two inked edge neighbours.
+    const on = ring.map((o) => m[i + o] === 1);
+    let runs = 0;
+    for (let k = 0; k < 8; k++) if (on[k] && !on[(k + 7) % 8]) runs++;
+    if (runs === 1) return true;
+    // Corner gaps: an empty corner between two inked edge neighbours still connects them.
+    const bridged = on.slice();
+    for (const k of [0, 2, 4, 6]) if (on[(k + 7) % 8] && on[(k + 1) % 8]) bridged[k] = true;
+    runs = 0;
+    for (let k = 0; k < 8; k++) if (bridged[k] && !bridged[(k + 7) % 8]) runs++;
+    return runs === 1;
+  };
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const i = y * w + x;
+    if (!(m[i] && m[i + 1] && m[i + w] && m[i + w + 1])) continue;
+    for (const j of [i, i + 1, i + w, i + w + 1]) {
+      if (removable(j)) {
+        m[j] = 0;
+        break;
+      }
+    }
   }
   return m;
 }

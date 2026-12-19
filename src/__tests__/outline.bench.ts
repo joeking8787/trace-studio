@@ -25,13 +25,35 @@ describe('stages, 1000×750', () => {
   bench('dilate r2 (Lock)', () => void dilate(sparse, W, H, 2));
 });
 
-describe('slider changes with the cached pipeline, 1000×750', async () => {
+describe('new outlines at 1000 px, by picture type', async () => {
   const { createPipeline } = await import('../lib/outline/pipeline');
-  const p = createPipeline();
-  p.load('a', photo);
-  let d = 0;
-  bench('Line Darkness change (bold)', () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
-  bench('Lock version (bold)', () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
+  const { fixture } = await import('./helpers/png');
+  /** A fixture scaled up to 1000 px (nearest pixel), so timings match the app. */
+  const big = (name: string) => {
+    const f = fixture(name).px;
+    const k = 1000 / Math.max(f.width, f.height);
+    const w = Math.round(f.width * k), h = Math.round(f.height * k);
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const s0 = (Math.min(f.height - 1, Math.floor(y / k)) * f.width + Math.min(f.width - 1, Math.floor(x / k))) * 4;
+      data.set(f.data.subarray(s0, s0 + 4), (y * w + x) * 4);
+    }
+    return { width: w, height: h, data };
+  };
+  for (const name of ['line-doodle-cat', 'flat-noto-house', 'photo-cat']) {
+    const px = name.startsWith('photo') ? photo : big(name);
+    const p = createPipeline();
+    p.load('a', px);
+    let d = 0, sm = 0;
+    bench(`${name}: first outline (prepare + all steps)`, () => {
+      const q = createPipeline();
+      q.load('x', px);
+      q.render('x', { darkness: 72, smoothness: 45, style: 'bold' });
+    });
+    bench(`${name}: Line Darkness change`, () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
+    bench(`${name}: Smoothness change`, () => void p.render('a', { darkness: 72, smoothness: (sm = (sm + 15) % 100), style: 'bold' }));
+    bench(`${name}: Lock version`, () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
+  }
 });
 
 describe('shape operations, 1000×750', async () => {
