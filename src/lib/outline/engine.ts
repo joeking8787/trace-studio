@@ -1,10 +1,11 @@
 /**
- * The outline service: decodes a picture once, then answers render and PNG requests.
+ * The outline service: decodes a picture once, then answers render, PNG and SVG requests.
  * Runs inside the worker, or on the main thread when workers can't be used; only the
  * decode/encode functions differ. Pure apart from those, so it is tested without a browser.
  */
 import { createPipeline, type Mask, type RenderParams } from './pipeline';
 import type { Pixels } from '../sketch';
+import { centreToSvg, maskToSvg } from './vector';
 
 /** Longest side used when making a sketch: fast on an iPad, still crisp. */
 export const SKETCH_MAX = 1000;
@@ -16,11 +17,13 @@ export interface EngineIO {
 
 export type Request =
   | { type: 'render'; id: number; key: string; photo: Blob; params: RenderParams }
-  | { type: 'png'; id: number; mask: Mask };
+  | { type: 'png'; id: number; mask: Mask }
+  | { type: 'svg'; id: number; mask: Mask };
 
 export type Response =
   | { type: 'mask'; id: number; mask: Mask }
   | { type: 'png'; id: number; blob: Blob }
+  | { type: 'svg'; id: number; svg: string }
   | { type: 'skipped'; id: number }
   | { type: 'error'; id: number; message: string };
 
@@ -64,6 +67,11 @@ export function createEngine(io: EngineIO) {
     },
 
     png: (mask: Mask) => io.encode(mask),
+
+    /** Smooth vector version of a mask, crisp at any size. */
+    svg: (mask: Mask) => (mask.lines
+      ? centreToSvg(mask.lines.centre, mask.width, mask.height, mask.lines.pen)
+      : maskToSvg(mask.alpha, mask.width, mask.height)),
   };
 }
 
@@ -75,9 +83,11 @@ export async function handleRequest(engine: Engine, req: Request, post: (res: Re
     if (req.type === 'render') {
       const mask = await engine.render(req.id, req.key, req.photo, req.params);
       if (!mask) post({ type: 'skipped', id: req.id });
-      else post({ type: 'mask', id: req.id, mask }, [mask.alpha.buffer]);
-    } else {
+      else post({ type: 'mask', id: req.id, mask }, mask.lines ? [mask.alpha.buffer, mask.lines.centre.buffer] : [mask.alpha.buffer]);
+    } else if (req.type === 'png') {
       post({ type: 'png', id: req.id, blob: await engine.png(req.mask) });
+    } else {
+      post({ type: 'svg', id: req.id, svg: engine.svg(req.mask) });
     }
   } catch (e) {
     post({ type: 'error', id: req.id, message: e instanceof Error ? e.message : String(e) });

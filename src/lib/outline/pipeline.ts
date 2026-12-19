@@ -7,7 +7,8 @@
  * Pure code (no DOM), so it runs the same in a worker or on the main thread.
  */
 import type { Bytes, Pixels, SketchOptions } from '../sketch';
-import { centreline, evidence, prepare, smoothStep, styled, type Evidence, type PictureType, type Prep } from './routes';
+import { centreline, evidence, lineWidth, prepare, smoothStep, styled, type Evidence, type PictureType, type Prep } from './routes';
+import type { Pen } from './vector';
 
 export interface RenderParams extends SketchOptions {
   /** Extra-bold full-ink lines for Lock mode. */
@@ -21,6 +22,8 @@ export interface Mask {
   alpha: Bytes;
   /** How the picture was read (the guess, unless the settings chose one). */
   type: PictureType;
+  /** The one-pixel centreline (non-zero = line) and the pen it is drawn with, for the SVG. */
+  lines?: { centre: Uint8Array; pen: Pen };
 }
 
 interface Entry {
@@ -80,7 +83,11 @@ export function createPipeline(maxPictures = 2) {
         centre = centreline(prep, ev, Math.min(1, Math.max(0, p.darkness / 100)), s);
         e.last = { id, centre };
       }
-      return { width: prep.width, height: prep.height, alpha: styled(prep, centre, p.style, p.lock), type };
+      const pen = { width: lineWidth(prep, p.style, p.lock), ink: p.style === 'soft' && !p.lock ? 190 : 255 };
+      return {
+        width: prep.width, height: prep.height, alpha: styled(prep, centre, p.style, p.lock), type,
+        lines: { centre: centre.slice(), pen }, // a copy: the cached one stays here
+      };
     },
   };
 }

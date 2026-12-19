@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { stencilById } from '../data/stencils';
 import type { PictureRecord } from '../lib/db';
+import type { ShownSketch } from '../lib/export';
 import { useBlobUrl, useElementSize, useWakeLock } from '../lib/hooks';
 import { alphaToInk, type SketchOptions } from '../lib/sketch';
 import type { Mask } from '../lib/outline/pipeline';
@@ -19,10 +20,10 @@ interface Props {
   record?: PictureRecord;
   locked: boolean;
   onUnlock: () => void;
-  /** A sketch was remade with new slider values: keep it. */
-  onSketch: (recordId: string, sketch: Blob, params: SketchOptions) => void;
-  /** Gives the PNG of the sketch currently shown (so Save Outline uses the latest one). */
-  onShownSketch: (current: () => Promise<Blob | undefined>) => void;
+  /** A sketch was remade with new slider values: keep it (PNG, plus SVG when made). */
+  onSketch: (recordId: string, sketch: Blob, params: SketchOptions, svg?: string) => void;
+  /** Gives the files of the sketch currently shown (so Save Outline uses the latest one). */
+  onShownSketch: (current: () => Promise<ShownSketch | undefined>) => void;
 }
 
 const HINT_KEY = 'trace.hinted';
@@ -46,6 +47,10 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
 
   // A photo, or a sketch's stored PNG until the live outline takes over.
   const url = useBlobUrl(kind === 'photo' ? record?.photo : live.mask ? undefined : record?.sketch);
+  // Crisp vector lines: the settled live outline, or else the stored SVG.
+  const svgText = kind !== 'sketch' ? undefined : live.mask ? live.svg : record?.sketchSvg;
+  const svgBlob = useMemo(() => (svgText ? new Blob([svgText], { type: 'image/svg+xml' }) : undefined), [svgText]);
+  const svgUrl = useBlobUrl(svgBlob);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   const shape = live.mask ? { w: live.mask.width, h: live.mask.height } : natural;
@@ -159,6 +164,8 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
               opacity: kind === 'photo' ? 1 - trace.fade * 0.0093 : 1 }}>
               {stencil ? (
                 <StencilArt s={stencil} size="100%" stroke={stencilStroke(trace.darkness, locked)} />
+              ) : svgUrl ? (
+                <img src={svgUrl} alt={`${record?.name} outline`} />
               ) : live.mask ? (
                 <MaskCanvas mask={live.mask} label={`${record?.name} outline`} />
               ) : url ? (

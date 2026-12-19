@@ -12,6 +12,8 @@ export interface OutlineClient {
   render(key: string, photo: Blob, params: RenderParams): Promise<Mask | null>;
   /** PNG of a mask: black ink on transparent. */
   png(mask: Mask): Promise<Blob>;
+  /** SVG document of a mask: smooth black paths on transparent, crisp at any size. */
+  svg(mask: Mask): Promise<string>;
 }
 
 export interface WorkerLike {
@@ -87,6 +89,11 @@ export function createOutlineClient(opts: { makeWorker?: () => WorkerLike; local
     async png(mask) {
       const res = await ask({ type: 'png', id: nextId++, mask });
       if (res.type === 'png') return res.blob;
+      throw new Error(res.type === 'error' ? res.message : 'Unexpected reply');
+    },
+    async svg(mask) {
+      const res = await ask({ type: 'svg', id: nextId++, mask });
+      if (res.type === 'svg') return res.svg;
       throw new Error(res.type === 'error' ? res.message : 'Unexpected reply');
     },
   };

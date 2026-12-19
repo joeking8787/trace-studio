@@ -31,14 +31,16 @@ export function hasTransparency(rgba: Uint8ClampedArray | Uint8Array): boolean {
 let oneOff = 0;
 
 /**
- * Makes black-line art (transparent PNG) from a photo. `key` names the picture (its record
- * id) so the outline worker can keep its pixels for the slider changes that follow.
+ * Makes black-line art from a photo: a transparent PNG and the same lines as SVG. `key` names
+ * the picture (its record id) so the outline worker can keep its pixels for the slider
+ * changes that follow.
  */
-export async function makeSketch(photo: Blob, opts: SketchOptions, key = `once-${++oneOff}`): Promise<Blob> {
+export async function makeSketch(photo: Blob, opts: SketchOptions, key = `once-${++oneOff}`): Promise<{ sketch: Blob; sketchSvg: string }> {
   const client = outlineClient();
   const mask = await client.render(key, photo, opts);
   if (!mask) throw new Error('This sketch was replaced by a newer one');
-  return client.png(mask);
+  const [sketch, sketchSvg] = await Promise.all([client.png(mask), client.svg(mask)]);
+  return { sketch, sketchSvg };
 }
 
 /** Yields to the browser so the screen can update between heavy steps. */

@@ -156,6 +156,7 @@ sketchParams?: { v: 2; type: 'line' | 'flat' | 'photo'; darkness: number; smooth
 ### 3.9 Vector output (phase 3, fixes Q10)
 
 - Trace the stroked ink mask's contours (marching squares with sub-pixel interpolation on the anti-aliased alpha), simplify (Ramer–Douglas–Peucker, ε ≈ 0.5 px), and fit smooth curves (Catmull-Rom → cubic Bézier). Emit an SVG `<path>` with fill-rule evenodd.
+  - *As built:* the outline's one-pixel centreline is followed instead and drawn as SVG strokes at the pen width with round ends. The drawn ink has too little anti-aliasing for its edges to come out smooth. See the plan's Phase 3 notes.
 - Use: the Stage renders the SVG (crisp at 6× and in Lock), Save Outline exports a PNG rasterised at 2400–3000 px from the SVG, and offers "Save as SVG" for printing at any size.
 - Write it in-house (about 250 lines). Don't use potrace, which is GPL. An Unlicense tracer such as imagetracerjs is an acceptable alternative after review.
 

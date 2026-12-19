@@ -33,6 +33,8 @@ describe('outline client', () => {
     expect((await c.render('a', photo, opts))!.alpha).toEqual(outline(px, opts).alpha);
     expect(w.sent).toHaveLength(1);
     expect(await (await c.png({ width: 1, height: 1, alpha: new Uint8ClampedArray(1), type: 'line' })).text()).toBe('png');
+    expect(await c.svg({ width: 2, height: 2, alpha: new Uint8ClampedArray(4), type: 'line' })).toContain('viewBox="0 0 2 2"');
+    expect(w.sent).toHaveLength(3);
   });
 
   it('works on the page when there is no worker', async () => {

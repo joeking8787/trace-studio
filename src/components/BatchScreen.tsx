@@ -39,8 +39,8 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
         setJobs((j) => j.map((x, k) => (k === i ? { ...x, state: 'working' } : x)));
         await nextFrame();
         const sketchParams = { ...DEFAULT_SKETCH, style: styleRef.current };
-        const sketch = await makeSketch(list[i].rec.photo, sketchParams, list[i].rec.id);
-        const rec = { ...list[i].rec, sketch, sketchParams };
+        const made = await makeSketch(list[i].rec.photo, sketchParams, list[i].rec.id);
+        const rec = { ...list[i].rec, ...made, sketchParams };
         await putPicture(rec); // kept as soon as it's ready
         if (!alive) return;
         onSaved();

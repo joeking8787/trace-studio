@@ -294,6 +294,7 @@ export const lineWidth = (p: Prep, style: LineStyle, lock = false) =>
   Math.max(1, (lock ? WIDTH.bold * 2 : WIDTH[style]) * p.scale);
 
 export function styled(p: Prep, centre: Uint8Array, style: LineStyle, lock = false): Bytes {
+  // Keep the ink in step with the pen in pipeline.ts (the SVG draws the same lines).
   return stroke(centre, p.width, p.height, lineWidth(p, style, lock), style === 'soft' && !lock ? 190 : 255);
 }
 

@@ -57,10 +57,15 @@ describe('outline engine', () => {
     await handleRequest(e, { type: 'render', id: 7, key: 'a', photo, params: opts }, (r, t) => out.push([r, t]));
     const [res, transfer] = out[0];
     expect(res.type).toBe('mask');
-    if (res.type === 'mask') expect(transfer).toEqual([res.mask.alpha.buffer]);
+    if (res.type === 'mask') expect(transfer).toEqual([res.mask.alpha.buffer, res.mask.lines!.centre.buffer]);
 
     await handleRequest(e, { type: 'png', id: 8, mask: { width: 1, height: 1, alpha: new Uint8ClampedArray(1), type: 'line' } }, (r) => out.push([r, undefined]));
     expect(out[1][0]).toMatchObject({ type: 'png', id: 8 });
+
+    const mask = { width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255), type: 'line' as const };
+    await handleRequest(e, { type: 'svg', id: 9, mask }, (r) => out.push([r, undefined]));
+    expect(out[2][0]).toMatchObject({ type: 'svg', id: 9 });
+    if (out[2][0].type === 'svg') expect(out[2][0].svg).toMatch(/^<svg [^>]*viewBox="0 0 4 4"/);
   });
 
   it('reports a picture that cannot be opened', async () => {

@@ -14,6 +14,8 @@ export interface PictureRecord {
   photo: Blob;
   /** Black-line art made from it (transparent PNG), if any. */
   sketch?: Blob;
+  /** The same art as smooth vector paths (SVG), crisp at any size. Older records have none. */
+  sketchSvg?: string;
   /** The settings `sketch` was made with, so the sliders can show them again. */
   sketchParams?: SketchOptions;
   /** Where an online picture came from, for credit. */

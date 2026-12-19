@@ -22,7 +22,7 @@ src/lib/sketch.ts  kept as a thin shim over outline/ (no import changes needed e
 
 ## Status (2026-12-19)
 
-Phase 0, Phase 1 and Phase 2 are done on `claude/outline-conversion-plan`. Phase 2 notes are at the end of this section.
+Phases 0 to 3 are done on `claude/outline-conversion-plan`. Phase 2 and Phase 3 notes are at the end of this section.
 
 Desktop Node timings at 1000×750 (`npm run bench`; an iPad will be slower):
 
@@ -39,7 +39,7 @@ How it differs from the plan below:
 - Task 1.6 (stepped downscale) made no measurable difference in Chromium. The expected gain on Safari hasn't been checked.
 - Worker and page decodes differ by about 0.01 % of pixels with the high-quality smoothing, so they aren't bit-identical. The pipeline's output is identical to the old `sketchAlpha` for the same pixels.
 
-Still to check by hand on an iPad: sliders feel instant, Lock, Save Outline, the batch screen, the type chips, and the page fallback on iPadOS < 16.4.
+Still to check by hand on an iPad: sliders feel instant, Lock, Save Outline (PNG and SVG), the batch screen, the type chips, and the page fallback on iPadOS < 16.4.
 
 ### Phase 2 notes
 
@@ -65,6 +65,27 @@ Known weaknesses, checked by eye on the contact sheet:
 - Dog ears on the flat fixtures still show two lines about 4 px apart, where a dark outline meets a darker fill.
 - Photos with busy texture (fur, grass) are still cluttered at high Line Darkness. The texture test allows up to 20 % ink in a textured patch, not the 10 % first planned.
 - A drawing set to "Photo" gives double lines around each stroke. That's the point of the chips, but nothing warns about it.
+
+### Phase 3 notes
+
+How it differs from Task 3.1: the vectoriser follows the **centrelines**, not the edges of the drawn ink. A first version traced the ink's edges as the spec said. At app sizes the strokes have only two alpha levels (full ink, plus one 40 % edge pixel), so those edges kept the pixel stair-steps and came out thinner than the lines. Every outline is already a one-pixel centreline drawn with a round pen, so `src/lib/outline/vector.ts` now:
+- follows the centreline pixels as lines, split where lines meet or end (a diagonal step that a side step already covers is ignored, so corners aren't read as tiny triangles)
+- splits lines at sharp corners, judged over 3 pixels each side, so smoothing can't round them off
+- smooths out stair-steps (two passes of a [1 2 1] average), simplifies (RDP, 0.5 px), and fits Catmull-Rom curves
+- emits one SVG `<path>` of strokes at the outline's pen width, with round caps and joins, and lighter ink for Soft
+
+`maskToSvg` still handles a plain ink mask, by thinning it and working out the pen width from the ink per pixel of line.
+
+What landed:
+- Masks carry their centreline and pen. The worker answers `svg` requests (`client.svg(mask)`).
+- Tracing screen: the canvas is the live preview while a slider moves. Once it settles (600 ms) the SVG replaces it. Lock shows an SVG with double-width strokes.
+- Records keep `sketchSvg` next to `sketch` (the PNG stays for thumbnails and as a fallback). Pictures from before Phase 3 get their SVG the first time they are opened and a slider is moved.
+- Save Outline draws the SVG at 2400 px on the long side (2688 px with the margin). The popover adds "Save as SVG", turned and flipped as on screen, on white.
+- Turning by 90° no longer adds a pixel to the saved picture's size (cos 90° rounding).
+
+Timings at 1200 px, desktop Node (`npm run bench`), centreline to SVG: doodle 7 ms, house 12 ms, cat photo 46 ms (budget 80 ms). SVGs are smaller than the PNGs (doodle 5 KB against 10 KB).
+
+Checked in Chromium: the SVG shows after opening and after a slider settles, the canvas shows while dragging, Lock, the 2688 px save, and the downloaded SVG. Not checked: Safari and iPad. That covers drawing SVG images onto a canvas for the big PNG, and whether the share sheet accepts `.svg` files; if not, the popover downloads the file instead.
 
 ---
 

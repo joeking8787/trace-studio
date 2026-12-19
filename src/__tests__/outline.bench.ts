@@ -28,10 +28,10 @@ describe('stages, 1000×750', () => {
 describe('new outlines at 1000 px, by picture type', async () => {
   const { createPipeline } = await import('../lib/outline/pipeline');
   const { fixture } = await import('./helpers/png');
-  /** A fixture scaled up to 1000 px (nearest pixel), so timings match the app. */
-  const big = (name: string) => {
+  /** A fixture scaled up (nearest pixel), so timings match the app. */
+  const big = (name: string, size = 1000) => {
     const f = fixture(name).px;
-    const k = 1000 / Math.max(f.width, f.height);
+    const k = size / Math.max(f.width, f.height);
     const w = Math.round(f.width * k), h = Math.round(f.height * k);
     const data = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -53,6 +53,26 @@ describe('new outlines at 1000 px, by picture type', async () => {
     bench(`${name}: Line Darkness change`, () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
     bench(`${name}: Smoothness change`, () => void p.render('a', { darkness: 72, smoothness: (sm = (sm + 15) % 100), style: 'bold' }));
     bench(`${name}: Lock version`, () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
+  }
+});
+
+describe('vector outline (Phase 3), 1200 px', async () => {
+  const { fixture } = await import('./helpers/png');
+  const { lineWidth, outline, prepare } = await import('../lib/outline/routes');
+  const { centreToSvg } = await import('../lib/outline/vector');
+  for (const name of ['line-doodle-cat', 'flat-noto-house', 'photo-cat']) {
+    const f = fixture(name).px;
+    const k = 1200 / Math.max(f.width, f.height);
+    const w = Math.round(f.width * k), h = Math.round(f.height * k);
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const s0 = (Math.min(f.height - 1, Math.floor(y / k)) * f.width + Math.min(f.width - 1, Math.floor(x / k))) * 4;
+      data.set(f.data.subarray(s0, s0 + 4), (y * w + x) * 4);
+    }
+    const px = { width: w, height: h, data };
+    const o = outline(px, { darkness: 72, smoothness: 45, style: 'bold' });
+    const pen = { width: lineWidth(prepare(px), 'bold'), ink: 255 };
+    bench(`${name}: outline to SVG`, () => void centreToSvg(o.centre, o.width, o.height, pen));
   }
 });
 
