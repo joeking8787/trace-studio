@@ -24,3 +24,12 @@ describe('stages, 1000×750', () => {
   bench('dilate r1', () => void dilate(sparse, W, H, 1));
   bench('dilate r2 (Lock)', () => void dilate(sparse, W, H, 2));
 });
+
+describe('slider changes with the cached pipeline, 1000×750', async () => {
+  const { createPipeline } = await import('../lib/outline/pipeline');
+  const p = createPipeline();
+  p.load('a', photo);
+  let d = 0;
+  bench('Line Darkness change (bold)', () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
+  bench('Lock version (bold)', () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
+});

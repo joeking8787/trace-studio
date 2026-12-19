@@ -87,19 +87,40 @@ export function sobel(g: Float32Array, w: number, h: number): Float32Array {
   return m;
 }
 
-/** Value below which `1 - keep` of the (non-zero) magnitudes fall. */
-function percentile(m: Float32Array, keep: number): number {
+const BINS = 1024;
+
+/**
+ * Edge strength of a picture at one Smoothness, with its histogram. This is the slow part;
+ * Line Darkness and line style only need a new threshold on it, so it is worth keeping.
+ */
+export interface EdgeMap {
+  width: number;
+  height: number;
+  mag: Float32Array;
+  max: number;
+  hist: Uint32Array;
+}
+
+/** Blur radius for a Smoothness value: only 5 different radii exist (1–5). */
+export const smoothRadius = (smoothness: number) => Math.round(1 + (clamp(smoothness, 0, 100) / 100) * 4);
+
+export function edgeMap(gray: Float32Array, w: number, h: number, smoothness: number): EdgeMap {
+  const mag = sobel(blur(gray, w, h, smoothRadius(smoothness)), w, h);
   let max = 0;
-  for (let i = 0; i < m.length; i++) if (m[i] > max) max = m[i];
-  if (max === 0) return Infinity;
-  const bins = 1024;
-  const hist = new Uint32Array(bins);
-  for (let i = 0; i < m.length; i++) hist[Math.min(bins - 1, Math.floor((m[i] / max) * bins))]++;
-  const target = m.length * keep;
+  for (let i = 0; i < mag.length; i++) if (mag[i] > max) max = mag[i];
+  const hist = new Uint32Array(BINS);
+  if (max > 0) for (let i = 0; i < mag.length; i++) hist[Math.min(BINS - 1, Math.floor((mag[i] / max) * BINS))]++;
+  return { width: w, height: h, mag, max, hist };
+}
+
+/** Value below which `1 - keep` of the magnitudes fall. */
+function percentile(e: EdgeMap, keep: number): number {
+  if (e.max === 0) return Infinity;
+  const target = e.mag.length * keep;
   let acc = 0;
-  for (let b = bins - 1; b >= 0; b--) {
-    acc += hist[b];
-    if (acc >= target) return Math.max((b / bins) * max, max * 0.04);
+  for (let b = BINS - 1; b >= 0; b--) {
+    acc += e.hist[b];
+    if (acc >= target) return Math.max((b / BINS) * e.max, e.max * 0.04);
   }
   return 0;
 }
@@ -109,13 +130,11 @@ export function dilate(alpha: Uint8ClampedArray, w: number, h: number, radius = 
   return maxFilter(alpha, w, h, radius);
 }
 
-/** Returns the alpha mask of the line art (0 = paper, 255 = ink). */
-export function sketchAlpha(px: Pixels, opts: SketchOptions): Bytes {
-  const { width: w, height: h } = px;
-  const radius = Math.round(1 + (clamp(opts.smoothness, 0, 100) / 100) * 4);
-  const mag = sobel(blur(toGray(px), w, h, radius), w, h);
+/** Line art from an edge map: Line Darkness picks the threshold, the style the look. */
+export function edgesToAlpha(e: EdgeMap, opts: SketchOptions): Bytes {
+  const { width: w, height: h, mag } = e;
   const keep = 0.025 + (clamp(opts.darkness, 0, 100) / 100) * 0.115;
-  const t = percentile(mag, keep);
+  const t = percentile(e, keep);
   let alpha = new Uint8ClampedArray(w * h);
   for (let i = 0; i < mag.length; i++) {
     if (opts.style === 'soft') {
@@ -127,6 +146,18 @@ export function sketchAlpha(px: Pixels, opts: SketchOptions): Bytes {
   alpha = removeSpecks(alpha, w, h);
   if (opts.style === 'bold') alpha = dilate(alpha, w, h, 1);
   return alpha;
+}
+
+/** Returns the alpha mask of the line art (0 = paper, 255 = ink). */
+export function sketchAlpha(px: Pixels, opts: SketchOptions): Bytes {
+  return edgesToAlpha(edgeMap(toGray(px), px.width, px.height, opts.smoothness), opts);
+}
+
+/** Extra-bold, full-ink version for Lock mode, so lines show through paper. */
+export function lockAlpha(alpha: Uint8ClampedArray, w: number, h: number): Bytes {
+  const solid = new Uint8ClampedArray(alpha.length);
+  for (let i = 0; i < alpha.length; i++) solid[i] = alpha[i] ? 255 : 0;
+  return dilate(solid, w, h, Math.max(1, Math.round(Math.max(w, h) / 600)));
 }
 
 /** Drops isolated ink pixels with fewer than two inked neighbours. */
