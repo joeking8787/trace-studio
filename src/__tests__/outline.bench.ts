@@ -1,0 +1,26 @@
+/** Timing of the outline pipeline. Run with `npm run bench`. Numbers are desktop-Node; an iPad is slower. */
+import { bench, describe } from 'vitest';
+import { blur, dilate, sketchAlpha, sobel, toGray } from '../lib/sketch';
+import { lineArtLike, photoLike } from './helpers/fixtures';
+
+const W = 1000, H = 750;
+const photo = photoLike(W, H);
+const lines = lineArtLike(W, H);
+const gray = toGray(photo);
+const blurred = blur(gray, W, H, 3);
+const sparse = new Uint8ClampedArray(W * H).map((_, i) => (i % 7 ? 0 : 255));
+
+describe('whole sketch, 1000×750', () => {
+  for (const style of ['bold', 'fine', 'soft'] as const) {
+    bench(`photo, ${style}`, () => void sketchAlpha(photo, { darkness: 72, smoothness: 45, style }));
+  }
+  bench('line art, bold', () => void sketchAlpha(lines, { darkness: 72, smoothness: 45, style: 'bold' }));
+});
+
+describe('stages, 1000×750', () => {
+  bench('toGray', () => void toGray(photo));
+  bench('blur r3', () => void blur(gray, W, H, 3));
+  bench('sobel', () => void sobel(blurred, W, H));
+  bench('dilate r1', () => void dilate(sparse, W, H, 1));
+  bench('dilate r2 (Lock)', () => void dilate(sparse, W, H, 2));
+});
