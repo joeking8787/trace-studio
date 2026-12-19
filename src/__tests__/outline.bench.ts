@@ -33,3 +33,17 @@ describe('slider changes with the cached pipeline, 1000×750', async () => {
   bench('Line Darkness change (bold)', () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
   bench('Lock version (bold)', () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
 });
+
+describe('shape operations, 1000×750', async () => {
+  const { thin, stroke, sqDistance, components } = await import('../lib/outline/morph');
+  const ring = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = Math.hypot(x - 500, y - 375);
+    if ((d > 200 && d < 212) || (d > 300 && d < 304) || Math.abs(((x + y) % 97) - 48) < 3) ring[y * W + x] = 1;
+  }
+  const centre = thin(ring, W, H);
+  bench('thin (strokes 4–12 px)', () => void thin(ring, W, H));
+  bench('sqDistance', () => void sqDistance(centre, W, H, true));
+  bench('stroke 3.5 px', () => void stroke(centre, W, H, 3.5));
+  bench('components', () => void components(ring, W, H));
+});
