@@ -199,7 +199,7 @@ button:disabled { cursor: default; opacity: 0.45; }
   touch-action: none;
 }
 .subject { position: absolute; left: 50%; top: 50%; will-change: transform; }
-.subject img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.subject img, .subject canvas { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .ring {
   position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 3px dashed #c9959c; pointer-events: none;
 }
@@ -226,6 +226,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: var(--paper); border: var(--line); border-radius: 26px; box-shadow: var(--pop-3);
   transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
+.picture-type { display: flex; flex-direction: column; gap: 10px; font: 700 18px var(--f-round); }
+.picture-type .chips { flex-wrap: nowrap; }
 .controls.hidden { transform: translate(-50%, calc(100% + 60px)); }
 .slider { flex: 1 1 300px; max-width: 300px; display: flex; flex-direction: column; gap: 14px; }
 .slider label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 18px var(--f-round); }

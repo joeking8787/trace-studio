@@ -5,7 +5,8 @@ import { CloseIcon, CopyIcon, PrintIcon, SaveIcon } from './Icons';
 
 /**
  * "Save Outline": Save Image opens the iPad share sheet, where Save Image
- * puts it in Photos (AirDrop, Messages and Mail are there too).
+ * puts it in Photos (AirDrop, Messages and Mail are there too). Sketches with vector lines
+ * can also be saved as SVG, which prints sharp at any size.
  */
 export function SavePopover({ anchor, make, onClose, onPrint }: {
   anchor: DOMRect | null;
@@ -26,9 +27,9 @@ export function SavePopover({ anchor, make, onClose, onPrint }: {
     };
   }, [make]);
 
-  const save = async () => {
-    if (!outline) return;
-    const data = { files: [outline.file], title: outline.title };
+  const save = async (file: File | undefined) => {
+    if (!outline || !file) return;
+    const data = { files: [file], title: outline.title };
     if (navigator.canShare?.(data)) {
       try {
         await navigator.share(data);
@@ -38,11 +39,12 @@ export function SavePopover({ anchor, make, onClose, onPrint }: {
       }
       return;
     }
-    // Fallback (desktop browsers): download the PNG.
+    // Fallback (desktop browsers): download the file.
     const a = document.createElement('a');
-    a.href = url!;
-    a.download = outline.file.name;
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     setNote('Saved to Downloads.');
   };
 
@@ -82,7 +84,10 @@ export function SavePopover({ anchor, make, onClose, onPrint }: {
         </div>
         <div style={{ height: 1, background: '#EEECF3' }} />
         <div className="action-list">
-          <button onClick={save} disabled={!outline}>Save Image<SaveIcon size={24} /></button>
+          <button onClick={() => save(outline?.file)} disabled={!outline}>Save Image<SaveIcon size={24} /></button>
+          {outline?.svgFile && (
+            <button onClick={() => save(outline.svgFile)}>Save as SVG<SaveIcon size={22} color="#6B6680" /></button>
+          )}
           <button onClick={copy} disabled={!outline}>Copy<CopyIcon size={22} color="#6B6680" /></button>
           <button onClick={() => url && onPrint(url)} disabled={!outline}>Print<PrintIcon size={22} color="#6B6680" /></button>
         </div>

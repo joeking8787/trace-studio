@@ -13,3 +13,12 @@ describe('picture storage', () => {
     expect((await listPictures()).length).toBe(1);
   });
 });
+
+describe('sketch settings', () => {
+  it('are kept with the picture', async () => {
+    const photo = new Blob(['x'], { type: 'image/jpeg' });
+    const sketchParams = { darkness: 30, smoothness: 80, style: 'fine' as const };
+    await putPicture({ id: 'p', name: 'P', createdAt: 3, source: 'photos', photo, sketchParams });
+    expect((await getPicture('p'))?.sketchParams).toEqual(sketchParams);
+  });
+});
