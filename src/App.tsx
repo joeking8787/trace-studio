@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AddPhotosDialog } from './components/AddPhotosDialog';
+import { BatchScreen } from './components/BatchScreen';
+import { GalleryScreen, type GalleryTab } from './components/GalleryScreen';
+import { SavePopover } from './components/SavePopover';
+import { downloadPicture, SearchDialog, type WebPicture } from './components/SearchDialog';
+import { Stage } from './components/Stage';
+import { Toolbar, type ToolId } from './components/Toolbar';
+import { stencilById } from './data/stencils';
+import { deletePicture, listPictures, newId, nextName, putPicture, type PictureRecord } from './lib/db';
+import { renderOutline } from './lib/export';
+import { makeSketch, normalizePhoto } from './lib/images';
+import { DEFAULT_SKETCH } from './lib/sketch';
+import { loadTrace, newTrace, sameSubject, storeTrace, type Subject, type TraceState } from './lib/trace';
+
+type View = 'gallery' | 'stage' | 'batch';
+type Dialog = null | 'add' | 'search' | 'save';
+const SEEN_KEY = 'trace.seenAt';
+
+export default function App() {
+  const [view, setView] = useState<View>('gallery');
+  const [tab, setTab] = useState<GalleryTab>('kawaii');
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [locked, setLocked] = useState(false);
+  const [trace, setTraceState] = useState<TraceState | null>(loadTrace);
+  const [pictures, setPictures] = useState<PictureRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [batch, setBatch] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState('');
+  const [printUrl, setPrintUrl] = useState<string | null>(null);
+  const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem(SEEN_KEY) ?? '0'));
+  const saveBtn = useRef<HTMLButtonElement>(null);
+  const toyInput = useRef<HTMLInputElement>(null);
+  const shownSketch = useRef<Blob | undefined>();
+
+  const refresh = useCallback(async () => {
+    setPictures(await listPictures());
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const setTrace = useCallback((t: TraceState | null) => {
+    setTraceState(t);
+    storeTrace(t);
+  }, []);
+
+  const record = useMemo(() => {
+    const s = trace?.subject;
+    return s && s.kind !== 'stencil' ? pictures.find((p) => p.id === s.recordId) : undefined;
+  }, [trace?.subject, pictures]);
+
+  // Drop a remembered drawing whose picture was deleted.
+  useEffect(() => {
+    if (!loaded || !trace) return;
+    const s = trace.subject;
+    const gone = s.kind === 'stencil' ? !stencilById(s.id) : !record || (s.kind === 'sketch' && !record.sketch);
+    if (gone) {
+      setTrace(null);
+      setLocked(false);
+      setView((v) => (v === 'stage' ? 'gallery' : v));
+    }
+  }, [loaded, trace, record, setTrace]);
+
+  const run = async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
+    try {
+      await job();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const pick = (s: Subject) => {
+    setTrace(trace && sameSubject(trace.subject, s) ? trace : newTrace(s));
+    setView('stage');
+  };
+
+  const changeTab = (t: GalleryTab) => {
+    if (t === 'mine') localStorage.setItem(SEEN_KEY, String(Date.now()));
+    else setSeenAt(Number(localStorage.getItem(SEEN_KEY) ?? '0'));
+    setTab(t);
+  };
+
+  const onTool = (t: ToolId) => {
+    if (t === 'gallery') {
+      setDialog(null);
+      setView('gallery');
+    } else if (t === 'toy') {
+      toyInput.current?.click();
+    } else if (t === 'add') {
+      setDialog('add');
+    } else if (t === 'save') {
+      setDialog('save');
+    } else if (t === 'lock' && trace) {
+      setDialog(null);
+      setView('stage');
+      setLocked(true);
+    }
+  };
+
+  const onToyPhoto = (file: File | undefined) => {
+    if (!file) return;
+    run('Turning it into a stencil…', async () => {
+      const photo = await normalizePhoto(file);
+      const sketch = await makeSketch(photo, DEFAULT_SKETCH);
+      const rec: PictureRecord = { id: newId(), name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch };
+      await putPicture(rec);
+      await refresh();
+      setTrace(newTrace({ kind: 'sketch', recordId: rec.id }));
+      setDialog(null);
+      setView('stage');
+    });
+  };
+
+  const addFiles = (files: File[], alsoSketch: boolean) => {
+    run(`Adding ${files.length} picture${files.length === 1 ? '' : 's'}…`, async () => {
+      const ids: string[] = [];
+      for (const f of files) {
+        const photo = await normalizePhoto(f);
+        const rec: PictureRecord = { id: newId(), name: nextName(), createdAt: Date.now() + ids.length, source: 'photos', photo };
+        await putPicture(rec);
+        ids.push(rec.id);
+      }
+      await refresh();
+      setDialog(null);
+      if (alsoSketch) {
+        setBatch(ids);
+        setView('batch');
+      } else {
+        changeTab('mine');
+        setView('gallery');
+      }
+    });
+  };
+
+  const saveWeb = async (pic: WebPicture, at = Date.now()) => {
+    const photo = await normalizePhoto(await downloadPicture(pic));
+    const rec: PictureRecord = { id: newId(), name: pic.title, createdAt: at, source: 'online', photo, credit: pic.credit };
+    await putPicture(rec);
+    return rec;
+  };
+
+  const sketchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const onSketch = useCallback((recordId: string, sketch: Blob) => {
+    clearTimeout(sketchTimer.current);
+    sketchTimer.current = setTimeout(async () => {
+      const rec = pictures.find((p) => p.id === recordId);
+      if (!rec) return;
+      const next = { ...rec, sketch };
+      await putPicture(next);
+      setPictures((list) => list.map((p) => (p.id === recordId ? next : p)));
+    }, 400);
+  }, [pictures]);
+  const onShownSketch = useCallback((b: Blob | undefined) => {
+    shownSketch.current = b;
+  }, []);
+
+  const makeOutline = useCallback(() => renderOutline(trace!, record, shownSketch.current),
+    // Made once per opening of the popover.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dialog === 'save']);
+
+  const onDelete = (items: { id: string; part: 'photo' | 'sketch' }[]) => {
+    run('Deleting…', async () => {
+      for (const it of items) {
+        if (it.part === 'photo') await deletePicture(it.id);
+        else {
+          const rec = pictures.find((p) => p.id === it.id);
+          if (rec && !items.some((x) => x.id === it.id && x.part === 'photo')) await putPicture({ ...rec, sketch: undefined });
+        }
+      }
+      await refresh();
+    });
+  };
+
+  useEffect(() => {
+    if (!printUrl) return;
+    const done = () => setPrintUrl(null);
+    window.addEventListener('afterprint', done, { once: true });
+    const t = setTimeout(() => window.print(), 300);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [printUrl]);
+
+  const newCount = pictures.filter((p) => p.createdAt > seenAt).length;
+  const active: ToolId | null = dialog === 'save' ? 'save'
+    : dialog ? 'add'
+      : view === 'gallery' ? 'gallery'
+        : view === 'batch' ? 'add'
+          : record?.source === 'toy' ? 'toy' : null;
+
+  return (
+    <div className="app">
+      {view === 'stage' && trace && (
+        <Stage key={JSON.stringify(trace.subject)} trace={trace} onChange={setTrace} record={record}
+          locked={locked} onUnlock={() => setLocked(false)} onSketch={onSketch} onShownSketch={onShownSketch} />
+      )}
+      {view === 'gallery' && (
+        <GalleryScreen tab={tab} onTab={changeTab} pictures={pictures} newCount={newCount} current={trace?.subject}
+          onPick={pick} onAddPhotos={() => setDialog('add')} onDelete={onDelete} />
+      )}
+      {view === 'batch' && batch && (
+        <BatchScreen ids={batch} onSaved={refresh} onFinish={() => { changeTab('mine'); setView('gallery'); }} />
+      )}
+
+      <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} onTool={onTool} />
+
+      {dialog === 'add' && (
+        <AddPhotosDialog onClose={() => setDialog(null)} onAdd={addFiles} onSearch={() => setDialog('search')} />
+      )}
+      {dialog === 'search' && (
+        <SearchDialog onClose={() => setDialog(null)} onPhotos={() => setDialog('add')}
+          onSave={(pics) => run(`Saving ${pics.length} picture${pics.length === 1 ? '' : 's'}…`, async () => {
+            const now = Date.now();
+            for (let i = 0; i < pics.length; i++) await saveWeb(pics[i], now + i);
+            await refresh();
+            setDialog(null);
+            changeTab('mine');
+            setView('gallery');
+          })}
+          onTraceNow={(pic) => run('Getting the picture…', async () => {
+            const rec = await saveWeb(pic);
+            await refresh();
+            setTrace(newTrace({ kind: 'photo', recordId: rec.id }));
+            setDialog(null);
+            setView('stage');
+          })} />
+      )}
+      {dialog === 'save' && trace && (
+        <SavePopover anchor={saveBtn.current?.getBoundingClientRect() ?? null} make={makeOutline}
+          onClose={() => setDialog(null)} onPrint={setPrintUrl} />
+      )}
+
+      <input ref={toyInput} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { onToyPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+      {busy && <div className="busy" role="status">{busy}</div>}
+      {printUrl && <div className="print-only"><img src={printUrl} alt="Outline to print" /></div>}
+    </div>
+  );
+}
