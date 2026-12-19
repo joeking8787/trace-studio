@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddPhotosDialog } from './components/AddPhotosDialog';
 import { BatchScreen } from './components/BatchScreen';
-import { GalleryScreen, type GalleryTab } from './components/GalleryScreen';
+import { GalleryScreen, type GalleryFilter } from './components/GalleryScreen';
 import { SavePopover } from './components/SavePopover';
 import { SearchDialog } from './components/SearchDialog';
 import { downloadPicture, type WebPicture } from './lib/search';
@@ -20,7 +20,7 @@ const SEEN_KEY = 'trace.seenAt';
 
 export default function App() {
   const [view, setView] = useState<View>('gallery');
-  const [tab, setTab] = useState<GalleryTab>('kawaii');
+  const [filter, setFilter] = useState<GalleryFilter>('All');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [locked, setLocked] = useState(false);
   const [trace, setTraceState] = useState<TraceState | null>(loadTrace);
@@ -81,10 +81,36 @@ export default function App() {
     setView('stage');
   };
 
-  const changeTab = (t: GalleryTab) => {
-    if (t === 'mine') localStorage.setItem(SEEN_KEY, String(Date.now()));
+  /** Shows the gallery with `f` picked. Looking at the added pictures marks them as seen. */
+  const changeFilter = (f: GalleryFilter) => {
+    if (f === 'Pictures' || f === 'Sketches') localStorage.setItem(SEEN_KEY, String(Date.now()));
     else setSeenAt(Number(localStorage.getItem(SEEN_KEY) ?? '0'));
-    setTab(t);
+    setFilter(f);
+  };
+  const showMine = (f: GalleryFilter = 'Pictures') => {
+    changeFilter(f);
+    setView('gallery');
+  };
+
+  /** Transform to black sketch: auto-traces stored pictures into black line art (PNG + SVG). */
+  const blackSketch = (ids: string[]) => {
+    setDialog(null);
+    setBatch(ids);
+    setView('batch');
+  };
+
+  /** The picture on the Stage as a black sketch: made now if it has none yet, then traced. */
+  const blackSketchShown = (recordId: string) => {
+    const rec = pictures.find((p) => p.id === recordId);
+    if (!rec) return;
+    run('Making a black sketch…', async () => {
+      if (!rec.sketch) {
+        const made = await makeSketch(rec.photo, DEFAULT_SKETCH, rec.id);
+        await putPicture({ ...rec, ...made, sketchParams: DEFAULT_SKETCH });
+        await refresh();
+      }
+      pick({ kind: 'sketch', recordId });
+    });
   };
 
   const onTool = (t: ToolId) => {
@@ -136,8 +162,7 @@ export default function App() {
         setBatch(ids);
         setView('batch');
       } else {
-        changeTab('mine');
-        setView('gallery');
+        showMine();
       }
     });
   };
@@ -204,14 +229,15 @@ export default function App() {
     <div className="app">
       {view === 'stage' && trace && (
         <Stage key={JSON.stringify(trace.subject)} trace={trace} onChange={setTrace} record={record}
-          locked={locked} onUnlock={() => setLocked(false)} onSketch={onSketch} onShownSketch={onShownSketch} />
+          locked={locked} onUnlock={() => setLocked(false)} onSketch={onSketch} onShownSketch={onShownSketch}
+          onBlackSketch={blackSketchShown} />
       )}
       {view === 'gallery' && (
-        <GalleryScreen tab={tab} onTab={changeTab} pictures={pictures} newCount={newCount} current={trace?.subject}
-          onPick={pick} onAddPhotos={() => setDialog('add')} onDelete={onDelete} />
+        <GalleryScreen filter={filter} onFilter={changeFilter} pictures={pictures} newCount={newCount} current={trace?.subject}
+          onPick={pick} onAddPhotos={() => setDialog('add')} onDelete={onDelete} onBlackSketch={blackSketch} />
       )}
       {view === 'batch' && batch && (
-        <BatchScreen ids={batch} onSaved={refresh} onFinish={() => { changeTab('mine'); setView('gallery'); }} />
+        <BatchScreen key={batch.join()} ids={batch} onSaved={refresh} onFinish={() => showMine('Sketches')} />
       )}
 
       <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} onTool={onTool} />
@@ -226,8 +252,7 @@ export default function App() {
             for (let i = 0; i < pics.length; i++) await saveWeb(pics[i], now + i);
             await refresh();
             setDialog(null);
-            changeTab('mine');
-            setView('gallery');
+            showMine();
           })}
           onTraceNow={(pic) => run('Getting the picture…', async () => {
             const rec = await saveWeb(pic);

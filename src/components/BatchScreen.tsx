@@ -14,7 +14,7 @@ const STYLES: { id: LineStyle; label: string }[] = [
   { id: 'soft', label: 'Soft' },
 ];
 
-/** Turns each newly added photo into a sketch, one after another. */
+/** Transform to black sketch: auto-traces each chosen picture into black lines, one after another. */
 export function BatchScreen({ ids, onSaved, onFinish }: {
   ids: string[];
   onSaved: () => void;
@@ -63,7 +63,7 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
     <section className="notebook" aria-label="Making your sketches" style={{ gap: 14 }}>
       <div className="spiral" aria-hidden="true" />
       <div className="notebook-head" style={{ minHeight: 44 }}>
-        <h2 className="h2">{running ? 'Making your sketches' : 'Your sketches are ready'}</h2>
+        <h2 className="h2">{running ? 'Making black sketches' : 'Your sketches are ready'}</h2>
         <div className="chips">
           <span className="hand">Lines:</span>
           {STYLES.map((s) => (
@@ -86,12 +86,12 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, color: 'var(--ink-soft)' }}>
-          <CheckIcon size={22} color="#3F5E45" strokeWidth={2.2} />Each sketch is kept in My Pictures as soon as it's ready.
+          <CheckIcon size={22} color="#3F5E45" strokeWidth={2.2} />Each sketch is kept in the Gallery as soon as it's ready.
         </p>
         {running ? (
           <button className="btn" style={{ height: 48, padding: '0 24px', fontSize: 17 }} onClick={() => { stop.current = true; }}>Stop</button>
         ) : (
-          <button className="btn btn--sage" style={{ height: 48, padding: '0 24px', fontSize: 17 }} onClick={onFinish}>See My Pictures</button>
+          <button className="btn btn--sage" style={{ height: 48, padding: '0 24px', fontSize: 17 }} onClick={onFinish}>See Sketches</button>
         )}
       </div>
     </section>

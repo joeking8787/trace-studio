@@ -26,11 +26,40 @@ of not being used.
 
 ## What works offline
 
-Everything except **Search Online**: the Kawaii Gallery, Take Toy Photo,
-Add Photos (from Photos or Files), making sketches, My Pictures, Lock Screen,
+Everything except **Search Online**: the Gallery, Take Toy Photo,
+Add Photos (from Photos or Files), Black Sketch, Lock Screen,
 and Save Outline (Save Image, Copy, Print).
 
 All pictures are stored on the iPad itself (IndexedDB). Nothing is uploaded.
+
+## The Gallery
+
+One gallery holds everything: the app's own drawings (People, Girls, Characters,
+Animals, Treats) and every picture and sketch added on this iPad. The chips along
+the top narrow it down; **Pictures** and **Sketches** show only what was added here.
+
+**Black Sketch** turns stored pictures into black line drawings to trace. It
+auto-traces each picture into smooth vector lines (SVG, plus a PNG copy), all on
+the iPad. Use it in two places:
+
+- In the Gallery: tap **Select**, choose pictures (or **Select All**), tap **Black Sketch**.
+- On the tracing screen, while a picture is shown: tap **Black Sketch**.
+
+The sketch is kept next to its picture; the picture itself is never changed.
+
+## Library drawings
+
+The 16 Girls drawings live in `public/library/` as square PNGs, black ink on a
+transparent background. They were cut from one sheet with:
+
+```bash
+python3 scripts/split-sprites.py SHEET.jpg public/library jumping-joy beret-girl …
+```
+
+The script finds the white gutters between drawings, crops each one, centres it on
+a square and turns the paper see-through. Names go row by row; list them in
+`src/data/stencils.ts` too. Line Darkness thickens and darkens them on screen and
+in saved outlines.
 
 ## Search Online
 

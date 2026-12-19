@@ -123,6 +123,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 /* ---------- chips & tabs ---------- */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .chip {
+  display: inline-flex; align-items: center; gap: 6px;
   min-height: 36px; padding: 5px 16px; border: var(--line); border-radius: 999px;
   background: #ffffff; color: var(--lilac-ink); font: 700 16px var(--f-round);
 }
@@ -133,13 +134,6 @@ button:disabled { cursor: default; opacity: 0.45; }
 .chip.c-mist { background: var(--mist); color: var(--mist-ink); }
 .chip.c-lilac.on, .chip.c-peach.on, .chip.c-sage.on, .chip.c-mist.on { background: var(--rose); color: var(--rose-ink); }
 
-.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--oat); }
-.tab {
-  height: 44px; padding: 0 20px; display: flex; align-items: center; gap: 8px;
-  border: 1.5px solid transparent; border-radius: 10px; background: transparent;
-  color: var(--ink-soft); font: 700 17px var(--f-round);
-}
-.tab[aria-selected='true'] { border-color: var(--ink); background: #ffffff; color: var(--ink); }
 .badge { padding: 2px 9px; border-radius: 999px; background: var(--rose-deep); color: #ffffff; font: 700 13px var(--f-round); }
 
 .btn {
@@ -250,6 +244,7 @@ button:disabled { cursor: default; opacity: 0.45; }
   font: 700 17px var(--f-round);
 }
 .square--mist { background: var(--mist); color: var(--mist-ink); }
+.square--sage { background: var(--sage-mid); color: var(--sage-deep); }
 .square--peach { background: var(--peach); color: var(--peach-ink); }
 
 /* ---------- lock mode ---------- */

@@ -1,14 +1,19 @@
-export type Category = 'People' | 'Characters' | 'Animals' | 'Treats';
+export type Category = 'People' | 'Girls' | 'Characters' | 'Animals' | 'Treats';
 
 export interface Stencil {
   id: string;
   name: string;
   category: Category;
-  /** Outline path, drawn in a 100 × 100 box. */
-  d: string;
+  /** Outline path, drawn in a 100 × 100 box. Unset for a picture drawing (see `src`). */
+  d?: string;
   /** Where the face (two eyes and a smile) sits in that box. */
-  fx: number;
-  fy: number;
+  fx?: number;
+  fy?: number;
+  /**
+   * A picture drawing instead of a path: a square PNG of black ink on a transparent
+   * background, kept in `public/library/` (precached, so it works offline).
+   */
+  src?: string;
 }
 
 const rows: [string, Category, string, number, number][] = [
@@ -29,16 +34,23 @@ const rows: [string, Category, string, number, number][] = [
   ['Boba Tea', 'Treats', 'M28 30 L72 30 L66 88 Q50 92 34 88Z M22 30 L78 30 M56 30 L64 6 M39 80 h0.1 M50 82 h0.1 M61 80 h0.1', 50, 54],
 ];
 
-export const STENCILS: Stencil[] = rows.map(([name, category, d, fx, fy]) => ({
-  id: name.toLowerCase().replace(/\s+/g, '-'),
-  name,
-  category,
-  d,
-  fx,
-  fy,
-}));
+const slug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
 
-export const CATEGORIES: ('All' | Category)[] = ['All', 'People', 'Characters', 'Animals', 'Treats'];
+/** Picture drawings, split out of one sheet by `scripts/split-sprites.py`. */
+const GIRLS = [
+  'Jumping Joy', 'Beret Girl', 'Twirl Dancer', 'Book Reader',
+  'School Day', 'Bubble Gum', 'Sun Hat', 'Cozy Sweater',
+  'Super Girl', 'Skateboarder', 'Butterfly Friend', 'Happy Overalls',
+  'Roller Skater', 'Teddy Hug', 'Confetti Party', 'Rainy Day',
+];
+
+export const STENCILS: Stencil[] = [
+  ...rows.map(([name, category, d, fx, fy]): Stencil => ({ id: slug(name), name, category, d, fx, fy })),
+  // A relative URL, so it works wherever the app is hosted (see `base` in vite.config.ts).
+  ...GIRLS.map((name): Stencil => ({ id: slug(name), name, category: 'Girls', src: `library/${slug(name)}.png` })),
+];
+
+export const CATEGORIES: Category[] = ['People', 'Girls', 'Characters', 'Animals', 'Treats'];
 
 export function stencilById(id: string): Stencil | undefined {
   return STENCILS.find((s) => s.id === id);
