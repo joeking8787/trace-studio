@@ -24,11 +24,13 @@ interface Props {
   onSketch: (recordId: string, sketch: Blob, params: SketchOptions, svg?: string) => void;
   /** Gives the files of the sketch currently shown (so Save Outline uses the latest one). */
   onShownSketch: (current: () => Promise<ShownSketch | undefined>) => void;
+  /** Transform to black sketch: trace this picture as black line art. */
+  onBlackSketch: (recordId: string) => void;
 }
 
 const HINT_KEY = 'trace.hinted';
 
-export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onShownSketch }: Props) {
+export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onShownSketch, onBlackSketch }: Props) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { w, h } = useElementSize(el);
   const kind = trace.subject.kind;
@@ -59,7 +61,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
   let bw: number;
   let bh: number;
   if (stencil) {
-    bw = bh = Math.min(w, h) * 0.36;
+    bw = bh = Math.min(w, h) * (stencil.src ? 0.5 : 0.36);
   } else if (shape) {
     const s = Math.min((w * 0.46) / shape.w, (h * 0.54) / shape.h);
     bw = shape.w * s;
@@ -192,7 +194,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
       )}
 
       <Controls trace={trace} onChange={onChange} hidden={locked} onReset={reset}
-        type={shownType} onType={setType} />
+        type={shownType} onType={setType} onBlackSketch={record ? () => onBlackSketch(record.id) : undefined} />
       {locked && <LockLayer onUnlock={onUnlock} />}
     </div>
   );
@@ -251,10 +253,12 @@ const TYPES: { type: PictureType; label: string }[] = [
   { type: 'photo', label: 'Photo' },
 ];
 
-function Controls({ trace, onChange, hidden, onReset, type, onType }: {
+function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketch }: {
   trace: TraceState; onChange: (t: TraceState) => void; hidden: boolean; onReset: () => void;
   /** The picture type the outline is made for (guessed until picked). */
   type?: PictureType; onType: (t: PictureType) => void;
+  /** Shown for a picture: turns it into a black sketch. */
+  onBlackSketch?: () => void;
 }) {
   const kind = trace.subject.kind;
   const set = (patch: Partial<TraceState>) => onChange({ ...trace, ...patch });
@@ -290,6 +294,12 @@ function Controls({ trace, onChange, hidden, onReset, type, onType }: {
             </div>
           )}
         </>
+      )}
+      {kind === 'photo' && onBlackSketch && (
+        <button className="square square--sage" onClick={onBlackSketch} tabIndex={hidden ? -1 : 0}
+          title="Trace this picture into black lines">
+          <PencilIcon size={28} />Black Sketch
+        </button>
       )}
       <button className="square square--mist" onClick={() => set({ place: { ...trace.place, flip: !trace.place.flip } })}
         aria-pressed={trace.place.flip} tabIndex={hidden ? -1 : 0}>

@@ -66,7 +66,8 @@ export async function renderOutline(t: TraceState, rec: PictureRecord | undefine
     if (!s) throw new Error('Missing stencil');
     title = `${s.name} Outline`;
     srcW = srcH = 1200;
-    paint = (ctx) => drawStencil(ctx, s, 1200, stencilStroke(t.darkness) * 1.6);
+    const art = s.src ? await loadImage(s.src) : undefined;
+    paint = (ctx) => drawStencil(ctx, s, 1200, stencilStroke(t.darkness) * 1.6, art);
   } else {
     const isSketch = t.subject.kind === 'sketch';
     // A sketch: the vector lines drawn large when there are any, else the stored PNG.

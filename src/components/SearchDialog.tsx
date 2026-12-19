@@ -68,7 +68,7 @@ export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
             <p className="dialog-sub">{saved.size} saved</p>
           </div>
           <button className="btn btn--rose btn--big" style={{ justifySelf: 'end' }} disabled={!saved.size} onClick={() => onSave([...saved.values()])}>
-            Add {saved.size || ''} to My Pictures
+            Add {saved.size || ''} to the Gallery
           </button>
         </div>
         <div className="dialog-row">
