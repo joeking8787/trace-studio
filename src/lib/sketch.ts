@@ -6,6 +6,8 @@
  * pixels on a transparent background, optionally thickened.
  */
 
+import { maxFilter } from './outline/morph';
+
 export type Bytes = Uint8ClampedArray<ArrayBuffer>;
 
 export type LineStyle = 'bold' | 'fine' | 'soft';
@@ -103,25 +105,8 @@ function percentile(m: Float32Array, keep: number): number {
 }
 
 /** Thickens lines by `radius` pixels (alpha max filter). */
-export function dilate(alpha: Bytes, w: number, h: number, radius = 1): Bytes {
-  const out = new Uint8ClampedArray(alpha.length);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let best = 0;
-      for (let dy = -radius; dy <= radius && best < 255; dy++) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= h) continue;
-        for (let dx = -radius; dx <= radius; dx++) {
-          const xx = x + dx;
-          if (xx < 0 || xx >= w) continue;
-          const v = alpha[yy * w + xx];
-          if (v > best) best = v;
-        }
-      }
-      out[y * w + x] = best;
-    }
-  }
-  return out;
+export function dilate(alpha: Uint8ClampedArray, w: number, h: number, radius = 1): Bytes {
+  return maxFilter(alpha, w, h, radius);
 }
 
 /** Returns the alpha mask of the line art (0 = paper, 255 = ink). */
