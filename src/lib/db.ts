@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import type { SketchOptions } from './sketch';
 
 /**
  * Everything Evelyn adds is kept in IndexedDB on the iPad itself.
@@ -13,6 +14,8 @@ export interface PictureRecord {
   photo: Blob;
   /** Black-line art made from it (transparent PNG), if any. */
   sketch?: Blob;
+  /** The settings `sketch` was made with, so the sliders can show them again. */
+  sketchParams?: SketchOptions;
   /** Where an online picture came from, for credit. */
   credit?: string;
 }

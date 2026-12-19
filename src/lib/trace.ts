@@ -1,5 +1,7 @@
 /** What is on the tracing screen, and how it is placed. */
 
+import type { SketchOptions } from './sketch';
+
 export type Subject =
   | { kind: 'stencil'; id: string }
   | { kind: 'sketch'; recordId: string }
@@ -25,8 +27,9 @@ export interface TraceState {
 
 export const HOME: Placement = { x: 0, y: 0, scale: 1, rotate: 0, flip: false };
 
-export function newTrace(subject: Subject): TraceState {
-  return { subject, place: { ...HOME }, darkness: 72, smoothness: 45, fade: 30 };
+/** `saved` is the picture's stored sketch settings, so its sliders match its sketch. */
+export function newTrace(subject: Subject, saved?: SketchOptions): TraceState {
+  return { subject, place: { ...HOME }, darkness: saved?.darkness ?? 72, smoothness: saved?.smoothness ?? 45, fade: 30 };
 }
 
 export function sameSubject(a: Subject | undefined, b: Subject | undefined) {

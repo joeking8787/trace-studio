@@ -11,7 +11,7 @@ import { stencilById } from './data/stencils';
 import { deletePicture, listPictures, newId, nextName, putPicture, type PictureRecord } from './lib/db';
 import { renderOutline } from './lib/export';
 import { makeSketch, normalizePhoto } from './lib/images';
-import { DEFAULT_SKETCH } from './lib/sketch';
+import { DEFAULT_SKETCH, type SketchOptions } from './lib/sketch';
 import { loadTrace, newTrace, sameSubject, storeTrace, type Subject, type TraceState } from './lib/trace';
 
 type View = 'gallery' | 'stage' | 'batch';
@@ -76,7 +76,8 @@ export default function App() {
   };
 
   const pick = (s: Subject) => {
-    setTrace(trace && sameSubject(trace.subject, s) ? trace : newTrace(s));
+    const saved = s.kind === 'sketch' ? pictures.find((p) => p.id === s.recordId)?.sketchParams : undefined;
+    setTrace(trace && sameSubject(trace.subject, s) ? trace : newTrace(s, saved));
     setView('stage');
   };
 
@@ -108,7 +109,7 @@ export default function App() {
     run('Turning it into a stencil…', async () => {
       const photo = await normalizePhoto(file);
       const sketch = await makeSketch(photo, DEFAULT_SKETCH);
-      const rec: PictureRecord = { id: newId(), name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch };
+      const rec: PictureRecord = { id: newId(), name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch, sketchParams: DEFAULT_SKETCH };
       await putPicture(rec);
       await refresh();
       setTrace(newTrace({ kind: 'sketch', recordId: rec.id }));
@@ -146,12 +147,12 @@ export default function App() {
   };
 
   const sketchTimer = useRef<ReturnType<typeof setTimeout>>();
-  const onSketch = useCallback((recordId: string, sketch: Blob) => {
+  const onSketch = useCallback((recordId: string, sketch: Blob, sketchParams: SketchOptions) => {
     clearTimeout(sketchTimer.current);
     sketchTimer.current = setTimeout(async () => {
       const rec = pictures.find((p) => p.id === recordId);
       if (!rec) return;
-      const next = { ...rec, sketch };
+      const next = { ...rec, sketch, sketchParams };
       await putPicture(next);
       setPictures((list) => list.map((p) => (p.id === recordId ? next : p)));
     }, 400);
@@ -171,7 +172,7 @@ export default function App() {
         if (it.part === 'photo') await deletePicture(it.id);
         else {
           const rec = pictures.find((p) => p.id === it.id);
-          if (rec && !items.some((x) => x.id === it.id && x.part === 'photo')) await putPicture({ ...rec, sketch: undefined });
+          if (rec && !items.some((x) => x.id === it.id && x.part === 'photo')) await putPicture({ ...rec, sketch: undefined, sketchParams: undefined });
         }
       }
       await refresh();

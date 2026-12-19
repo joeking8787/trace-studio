@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getPicture, putPicture, type PictureRecord } from '../lib/db';
 import { useBlobUrl } from '../lib/hooks';
 import { makeSketch, nextFrame } from '../lib/images';
-import type { LineStyle } from '../lib/sketch';
+import { DEFAULT_SKETCH, type LineStyle } from '../lib/sketch';
 import { CheckIcon } from './Icons';
 
 type JobState = 'waiting' | 'working' | 'done' | 'stopped';
@@ -38,8 +38,9 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
         if (!alive || stop.current) break;
         setJobs((j) => j.map((x, k) => (k === i ? { ...x, state: 'working' } : x)));
         await nextFrame();
-        const sketch = await makeSketch(list[i].rec.photo, { darkness: 72, smoothness: 45, style: styleRef.current });
-        const rec = { ...list[i].rec, sketch };
+        const sketchParams = { ...DEFAULT_SKETCH, style: styleRef.current };
+        const sketch = await makeSketch(list[i].rec.photo, sketchParams);
+        const rec = { ...list[i].rec, sketch, sketchParams };
         await putPicture(rec); // kept as soon as it's ready
         if (!alive) return;
         onSaved();

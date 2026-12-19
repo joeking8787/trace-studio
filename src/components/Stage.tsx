@@ -3,6 +3,7 @@ import { stencilById } from '../data/stencils';
 import type { PictureRecord } from '../lib/db';
 import { useBlobUrl, useElementSize, useWakeLock } from '../lib/hooks';
 import { boldSketch, makeSketch } from '../lib/images';
+import type { SketchOptions } from '../lib/sketch';
 import {
   clampScale, darknessWord, fadeWord, HOME, scaleToSize, sizeToScale, sizeWord, smoothWord, stencilStroke,
   type Placement, type TraceState,
@@ -17,7 +18,7 @@ interface Props {
   locked: boolean;
   onUnlock: () => void;
   /** A sketch was remade with new slider values: keep it. */
-  onSketch: (recordId: string, sketch: Blob) => void;
+  onSketch: (recordId: string, sketch: Blob, params: SketchOptions) => void;
   /** The sketch currently shown (so Save Outline uses the latest one). */
   onShownSketch: (sketch: Blob | undefined) => void;
 }
@@ -41,10 +42,11 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
     }
     let cancelled = false;
     const t = setTimeout(async () => {
-      const b = await makeSketch(record.photo, { darkness: trace.darkness, smoothness: trace.smoothness, style: 'bold' });
+      const params: SketchOptions = { darkness: trace.darkness, smoothness: trace.smoothness, style: record.sketchParams?.style ?? 'bold' };
+      const b = await makeSketch(record.photo, params);
       if (cancelled) return;
       setSketch(b);
-      onSketch(record.id, b);
+      onSketch(record.id, b, params);
     }, 120);
     return () => {
       cancelled = true;
