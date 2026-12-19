@@ -27,6 +27,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Address of the optional search proxy (worker/README.md). Empty = Clip art and Photos are hidden.
+          VITE_SEARCH_PROXY: ${{ vars.SEARCH_PROXY_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

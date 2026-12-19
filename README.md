@@ -32,8 +32,29 @@ and Save Outline (Save Image, Copy, Print).
 
 All pictures are stored on the iPad itself (IndexedDB). Nothing is uploaded.
 
-Search Online uses [Openverse](https://openverse.org), a free search of openly
-licensed pictures with mature results filtered out. It needs no account or API key.
+## Search Online
+
+One search box looks in several free picture sources at once and shows each
+picture exactly as the source made it. **Show me** picks a single source:
+
+| Source | What you get | Setup |
+|---|---|---|
+| Cute drawings | Kawaii drawings and black-and-white emoji from [Iconify](https://iconify.design) (withicons Kawaii, Fluent Emoji High Contrast) | None |
+| Doodles | Real doodles from Google's [Quick, Draw!](https://quickdraw.withgoogle.com/data), 8 for each of 208 kid-friendly words, kept on our own site | None |
+| Emoji | Colour emoji from Iconify (Fluent, Noto, OpenMoji, Twemoji) | None |
+| Clip art, Photos | [Pixabay](https://pixabay.com) with safe search on | Optional proxy, see [worker/README.md](worker/README.md) |
+
+Keeping it kid-safe:
+
+- A search for a blocked word (weapons, alcohol, rude words…) shows "Let's look
+  for something else!" and nothing is fetched. The list is in `src/lib/search/safety.ts`.
+- Every result's name or tags go through the same list.
+- Only hand-picked Iconify sets are searched, Pixabay runs with `safesearch=true`,
+  and the proxy repeats the word checks so they can't be skipped.
+- Every Quick, Draw! doodle in `public/quickdraw/` was looked at before it was added.
+  To refresh them, run `npm run quickdraw` and look at the new ones before committing.
+
+Each saved picture keeps its credit and licence.
 
 ## Deploy (free) with GitHub Pages
 

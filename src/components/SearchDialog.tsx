@@ -1,53 +1,18 @@
 import { useState } from 'react';
 import { useOnline } from '../lib/hooks';
+import { searchAll, SOURCES, type SourceId, type WebPicture } from '../lib/search';
 import { CheckIcon, LockIcon, PlusIcon, SearchIcon, WifiOffIcon } from './Icons';
 import { SourceTabs } from './AddPhotosDialog';
 
 /**
- * Picture search through Openverse (openly licensed images, mature results
- * filtered out). Free, no account or API key. Only works while online.
+ * Picture search across several free sources at once (see src/lib/search):
+ * cute drawings and emoji from Iconify, doodles from Quick, Draw!, and, when
+ * the search proxy is set up, clip art and photos from Pixabay. Every search
+ * and result passes the kid-safety word check. Only works while online.
  */
-export interface WebPicture {
-  id: string;
-  title: string;
-  thumb: string;
-  credit: string;
-}
-
-type Kind = 'Line drawings' | 'Coloring pages' | 'Photos' | 'Any';
-const KINDS: Kind[] = ['Line drawings', 'Coloring pages', 'Photos', 'Any'];
-
-async function search(q: string, kind: Kind): Promise<WebPicture[]> {
-  const params = new URLSearchParams({ page_size: '12', mature: 'false' });
-  let query = q.trim();
-  if (kind === 'Line drawings') query += ' line drawing';
-  if (kind === 'Coloring pages') query += ' coloring page';
-  if (kind === 'Photos') params.set('category', 'photograph');
-  if (kind === 'Line drawings' || kind === 'Coloring pages') params.set('category', 'illustration');
-  params.set('q', query);
-  const res = await fetch(`https://api.openverse.org/v1/images/?${params}`);
-  if (!res.ok) throw new Error(`Search failed (${res.status})`);
-  const json = (await res.json()) as { results: { id: string; title?: string; thumbnail: string; creator?: string; license?: string; license_version?: string }[] };
-  return json.results.map((r) => ({
-    id: r.id,
-    title: (r.title || 'Picture').slice(0, 40),
-    thumb: r.thumbnail,
-    credit: `${r.title || 'Picture'}${r.creator ? ` by ${r.creator}` : ''} · CC ${(r.license ?? '').toUpperCase()} ${r.license_version ?? ''}`.trim(),
-  }));
-}
-
-/** Downloads a search result as a Blob (full size through the Openverse proxy, else the thumbnail). */
-export async function downloadPicture(p: WebPicture): Promise<Blob> {
-  for (const u of [`${p.thumb}?full_size=true&compressed=true`, p.thumb]) {
-    try {
-      const r = await fetch(u);
-      if (r.ok) return await r.blob();
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error('Could not download that picture');
-}
+type Kind = 'all' | SourceId;
+const KINDS: { id: Kind; label: string }[] = [{ id: 'all', label: 'Everything' }, ...SOURCES.map((s) => ({ id: s.id, label: s.label }))];
+const SOURCE_LABEL = Object.fromEntries(SOURCES.map((s) => [s.id, s.label])) as Record<SourceId, string>;
 
 export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
   onClose: () => void;
@@ -57,18 +22,28 @@ export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
 }) {
   const online = useOnline();
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<Kind>('Line drawings');
+  const [kind, setKind] = useState<Kind>('all');
   const [results, setResults] = useState<WebPicture[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [saved, setSaved] = useState<Map<string, WebPicture>>(new Map());
 
   const run = async (k = kind) => {
     if (!q.trim()) return;
     setLoading(true);
     setError('');
+    setNote('');
     try {
-      setResults(await search(q, k));
+      const out = await searchAll(q, k === 'all' ? 'all' : [k]);
+      if (out.blocked) {
+        setResults([]);
+        setNote("Let's look for something else! Try an animal, a food or a toy.");
+        return;
+      }
+      if (out.failed.length && !out.results.length) throw new Error('Search is not answering');
+      if (out.failed.length) setNote(`Some pictures couldn't load (${out.failed.map((f) => SOURCE_LABEL[f]).join(', ')}).`);
+      setResults(out.results);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Search failed');
     } finally {
@@ -135,13 +110,14 @@ export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
             <div className="chips">
               <span className="hand" style={{ fontSize: 22, marginRight: 4 }}>Show me:</span>
               {KINDS.map((k) => (
-                <button key={k} className={`chip${kind === k ? ' on' : ''}`} aria-pressed={kind === k} style={{ fontSize: 15, boxShadow: 'none' }}
-                  onClick={() => { setKind(k); if (results) run(k); }}>{k}</button>
+                <button key={k.id} className={`chip${kind === k.id ? ' on' : ''}`} aria-pressed={kind === k.id} style={{ fontSize: 15, boxShadow: 'none' }}
+                  onClick={() => { setKind(k.id); if (results) run(k.id); }}>{k.label}</button>
               ))}
             </div>
             <div className="dialog-scroll" style={{ minHeight: 140 }}>
               {error && <p style={{ color: 'var(--rose-text)', fontWeight: 700 }}>{error}. Try again in a moment.</p>}
-              {results && results.length === 0 && !error && <p style={{ color: 'var(--ink-soft)' }}>Nothing found. Try other words.</p>}
+              {note && <p style={{ color: 'var(--ink-soft)', fontWeight: 700 }}>{note}</p>}
+              {results && results.length === 0 && !error && !note && <p style={{ color: 'var(--ink-soft)' }}>Nothing found. Try other words.</p>}
               {!results && !error && <p className="hand" style={{ textAlign: 'center', marginTop: 40 }}>Type what you'd like to draw, then tap Search</p>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
                 {results?.map((r) => {
@@ -149,7 +125,7 @@ export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
                   return (
                     <div key={r.id} style={{ position: 'relative', height: 118, borderRadius: 12, overflow: 'hidden', background: '#FFFFFF',
                       border: on ? '2.5px solid var(--rose-deep)' : '1px solid rgba(47,43,54,.18)' }}>
-                      <button onClick={() => onTraceNow(r)} aria-label={`Trace ${r.title} now`}
+                      <button onClick={() => onTraceNow(r)} aria-label={`Trace ${r.title} now`} title={r.credit}
                         style={{ width: '100%', height: '100%', padding: 0, border: 0, background: 'transparent' }}>
                         <img src={r.thumb} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                       </button>
@@ -164,7 +140,7 @@ export function SearchDialog({ onClose, onPhotos, onSave, onTraceNow }: {
               </div>
             </div>
             <p style={{ margin: 0, display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, color: 'var(--ink-soft)' }}>
-              <span>Openly licensed pictures from Openverse</span>
+              <span>Free pictures from Iconify, Quick, Draw!{SOURCES.some((x) => x.id === 'photos') ? ' and Pixabay' : ''}</span>
               <span>Tap + to save a picture, or tap the picture to trace it now</span>
             </p>
           </>
