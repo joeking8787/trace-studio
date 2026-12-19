@@ -209,6 +209,7 @@ On-device background removal so photos lose background clutter. Look at small se
 - A free border-colour method only helps where outlines are already clean.
 - U²-Net-p (4.6 MB model plus the ONNX runtime, about 7.8 MB compressed, about 13× today's app) clearly removes clutter from busy photos. It takes about 1.35 s per picture on desktop, and hasn't been timed on an iPad.
 - Recommended: leave it out for now, or offer it as an optional download if busy photos are common.
+- **Decision (2026-12-19): left out.** Look again only if busy photos turn out to be common.
 
 ---
 

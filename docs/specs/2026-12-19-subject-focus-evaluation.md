@@ -1,6 +1,6 @@
 # Phase 4 evaluation: subject focus (background removal)
 
-Date: 2026-12-19. Status: **evaluated, not built.** It needs a decision before any of it goes into the app.
+Date: 2026-12-19. Status: **evaluated, not built. Decision (2026-12-19): leave subject focus out.** Look at option 2 again only if busy photos turn out to be common.
 
 ## Question
 
