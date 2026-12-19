@@ -32,7 +32,7 @@ export default function App() {
   const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem(SEEN_KEY) ?? '0'));
   const saveBtn = useRef<HTMLButtonElement>(null);
   const toyInput = useRef<HTMLInputElement>(null);
-  const shownSketch = useRef<Blob | undefined>();
+  const shownSketch = useRef<() => Promise<Blob | undefined>>();
 
   const refresh = useCallback(async () => {
     setPictures(await listPictures());
@@ -158,11 +158,11 @@ export default function App() {
       setPictures((list) => list.map((p) => (p.id === recordId ? next : p)));
     }, 400);
   }, [pictures]);
-  const onShownSketch = useCallback((b: Blob | undefined) => {
-    shownSketch.current = b;
+  const onShownSketch = useCallback((current: () => Promise<Blob | undefined>) => {
+    shownSketch.current = current;
   }, []);
 
-  const makeOutline = useCallback(() => renderOutline(trace!, record, shownSketch.current),
+  const makeOutline = useCallback(async () => renderOutline(trace!, record, await shownSketch.current?.()),
     // Made once per opening of the popover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dialog === 'save']);

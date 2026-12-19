@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { stencilById } from '../data/stencils';
 import type { PictureRecord } from '../lib/db';
 import { useBlobUrl, useElementSize, useWakeLock } from '../lib/hooks';
-import { boldSketch, makeSketch } from '../lib/images';
-import type { SketchOptions } from '../lib/sketch';
+import { alphaToInk, type SketchOptions } from '../lib/sketch';
+import type { Mask } from '../lib/outline/pipeline';
+import { useLiveOutline } from '../lib/useOutline';
 import {
   clampScale, darknessWord, fadeWord, HOME, scaleToSize, sizeToScale, sizeWord, smoothWord, stencilStroke,
   type Placement, type TraceState,
@@ -19,8 +20,8 @@ interface Props {
   onUnlock: () => void;
   /** A sketch was remade with new slider values: keep it. */
   onSketch: (recordId: string, sketch: Blob, params: SketchOptions) => void;
-  /** The sketch currently shown (so Save Outline uses the latest one). */
-  onShownSketch: (sketch: Blob | undefined) => void;
+  /** Gives the PNG of the sketch currently shown (so Save Outline uses the latest one). */
+  onShownSketch: (current: () => Promise<Blob | undefined>) => void;
 }
 
 const HINT_KEY = 'trace.hinted';
@@ -31,56 +32,28 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
   const kind = trace.subject.kind;
   const stencil = trace.subject.kind === 'stencil' ? stencilById(trace.subject.id) : undefined;
 
-  // ----- live sketch: remade when Line Darkness or Smoothness change -----
-  const [sketch, setSketch] = useState<Blob | undefined>(record?.sketch);
-  const skipFirst = useRef(!!record?.sketch);
-  useEffect(() => {
-    if (kind !== 'sketch' || !record) return;
-    if (skipFirst.current) {
-      skipFirst.current = false;
-      return;
-    }
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      const params: SketchOptions = { darkness: trace.darkness, smoothness: trace.smoothness, style: record.sketchParams?.style ?? 'bold' };
-      const b = await makeSketch(record.photo, params);
-      if (cancelled) return;
-      setSketch(b);
-      onSketch(record.id, b, params);
-    }, 120);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, record?.id, trace.darkness, trace.smoothness]);
-  useEffect(() => onShownSketch(sketch), [sketch, onShownSketch]);
+  // ----- live outline: remade when Line Darkness or Smoothness change -----
+  const live = useLiveOutline({
+    record, active: kind === 'sketch', locked, onSave: onSketch,
+    params: { darkness: trace.darkness, smoothness: trace.smoothness, style: record?.sketchParams?.style ?? 'bold' },
+  });
+  useEffect(() => onShownSketch(live.current), [live.current, onShownSketch]);
 
-  // ----- extra-bold lines while locked -----
-  const [bold, setBold] = useState<Blob>();
-  useEffect(() => {
-    setBold(undefined);
-    if (!locked || kind !== 'sketch' || !sketch) return;
-    let cancelled = false;
-    boldSketch(sketch).then((b) => !cancelled && setBold(b));
-    return () => {
-      cancelled = true;
-    };
-  }, [locked, kind, sketch]);
-
-  const shown = kind === 'photo' ? record?.photo : locked && bold ? bold : sketch;
-  const url = useBlobUrl(shown);
+  // A photo, or a sketch's stored PNG until the live outline takes over.
+  const url = useBlobUrl(kind === 'photo' ? record?.photo : live.mask ? undefined : record?.sketch);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+
+  const shape = live.mask ? { w: live.mask.width, h: live.mask.height } : natural;
 
   // ----- size of the drawing on screen -----
   let bw: number;
   let bh: number;
   if (stencil) {
     bw = bh = Math.min(w, h) * 0.36;
-  } else if (natural) {
-    const s = Math.min((w * 0.46) / natural.w, (h * 0.54) / natural.h);
-    bw = natural.w * s;
-    bh = natural.h * s;
+  } else if (shape) {
+    const s = Math.min((w * 0.46) / shape.w, (h * 0.54) / shape.h);
+    bw = shape.w * s;
+    bh = shape.h * s;
   } else {
     bw = bh = 0;
   }
@@ -181,6 +154,8 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
               opacity: kind === 'photo' ? 1 - trace.fade * 0.0093 : 1 }}>
               {stencil ? (
                 <StencilArt s={stencil} size="100%" stroke={stencilStroke(trace.darkness, locked)} />
+              ) : live.mask ? (
+                <MaskCanvas mask={live.mask} label={`${record?.name} outline`} />
               ) : url ? (
                 <img src={url} alt={kind === 'photo' ? `${record?.name}, shown as it is` : `${record?.name} outline`} />
               ) : null}
@@ -208,6 +183,20 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
       {locked && <LockLayer onUnlock={onUnlock} />}
     </div>
   );
+}
+
+/** Black lines from an outline mask, drawn straight onto a canvas. */
+function MaskCanvas({ mask, label }: { mask: Mask; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const c = ref.current;
+    const ctx = c?.getContext('2d');
+    if (!c || !ctx) return;
+    c.width = mask.width;
+    c.height = mask.height;
+    ctx.putImageData(new ImageData(alphaToInk(mask.alpha), mask.width, mask.height), 0, 0);
+  }, [mask]);
+  return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
 /** The turn arrow and resize handles around a stencil (from the design). */

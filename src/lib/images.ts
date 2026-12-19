@@ -1,8 +1,7 @@
 import { canvasToBlob, loadImage } from './dom';
 import { outlineClient } from './outline/client';
-import { SKETCH_MAX } from './outline/engine';
 import { fitSize } from './outline/io';
-import { alphaToInk, dilate, type SketchOptions } from './sketch';
+import type { SketchOptions } from './sketch';
 
 export { canvasToBlob, loadImage };
 
@@ -39,19 +38,6 @@ export async function makeSketch(photo: Blob, opts: SketchOptions, key = `once-$
   const mask = await client.render(key, photo, opts);
   if (!mask) throw new Error('This sketch was replaced by a newer one');
   return client.png(mask);
-}
-
-/** Thicker version of a sketch, for Lock mode, so lines show through paper. */
-export async function boldSketch(sketch: Blob): Promise<Blob> {
-  const img = await loadImage(sketch);
-  const { c, ctx, w, h } = canvasFor(img, SKETCH_MAX);
-  ctx.drawImage(img, 0, 0, w, h);
-  const id = ctx.getImageData(0, 0, w, h);
-  const alpha = new Uint8ClampedArray(w * h);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = id.data[i * 4 + 3] ? 255 : 0;
-  const thick = dilate(alpha, w, h, Math.max(1, Math.round(Math.max(w, h) / 600)));
-  ctx.putImageData(new ImageData(alphaToInk(thick), w, h), 0, 0);
-  return canvasToBlob(c);
 }
 
 /** Yields to the browser so the screen can update between heavy steps. */
