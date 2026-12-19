@@ -4,6 +4,9 @@
  *   per picture+type+Smoothness:     evidence (smoothing, edges or colour areas), last 2
  *   per picture+…+Line Darkness:     the clean centrelines (last one)
  * Line style and Lock only restyle the centrelines, which is cheap.
+ * A `preview` render (while a slider moves) uses a half-size copy of the picture with its own
+ * caches: about 4× fewer pixels, so it keeps up with the slider. The full-size outline is
+ * made once the slider rests.
  * Pure code (no DOM), so it runs the same in a worker or on the main thread.
  */
 import type { Bytes, Pixels, SketchOptions } from '../sketch';
@@ -13,7 +16,12 @@ import type { Pen } from './vector';
 export interface RenderParams extends SketchOptions {
   /** Extra-bold full-ink lines for Lock mode. */
   lock?: boolean;
+  /** Quick half-size outline while a slider moves (pictures over PREVIEW_MIN px). */
+  preview?: boolean;
 }
+
+/** Pictures smaller than this (long side) get no half-size preview: it would lose detail. */
+export const PREVIEW_MIN = 600;
 
 export interface Mask {
   width: number;
@@ -26,17 +34,49 @@ export interface Mask {
   lines?: { centre: Uint8Array; pen: Pen };
 }
 
-interface Entry {
+/** One size of a picture and its caches. */
+interface Level {
   prep: Prep;
   evidence: Map<string, Evidence>; // oldest first
   last?: { id: string; centre: Uint8Array };
+}
+
+interface Entry extends Level {
+  /** The half-size copy for previews, made on first use. */
+  preview?: Level;
+}
+
+/** Half-size copy of a picture: each pixel averages a 2×2 block, weighted by how opaque it is. */
+export function halve(px: Pixels): Pixels {
+  const w = px.width >> 1, h = px.height >> 1, W = px.width, src = px.data;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (const o of [(2 * y * W + 2 * x) * 4, (2 * y * W + 2 * x + 1) * 4, ((2 * y + 1) * W + 2 * x) * 4, ((2 * y + 1) * W + 2 * x + 1) * 4]) {
+        const al = src[o + 3];
+        r += src[o] * al;
+        g += src[o + 1] * al;
+        b += src[o + 2] * al;
+        a += al;
+      }
+      const i = (y * w + x) * 4;
+      if (a) {
+        data[i] = r / a;
+        data[i + 1] = g / a;
+        data[i + 2] = b / a;
+      }
+      data[i + 3] = a / 4;
+    }
+  }
+  return { width: w, height: h, data };
 }
 
 const MAX_EVIDENCE = 2;
 
 export function createPipeline(maxPictures = 2) {
   const entries = new Map<string, Entry>(); // oldest first
-  const stats = { prepares: 0, evidenceBuilds: 0, centreBuilds: 0 };
+  const stats = { prepares: 0, previews: 0, evidenceBuilds: 0, centreBuilds: 0 };
 
   const touch = <K, V>(m: Map<K, V>, k: K, v: V) => {
     m.delete(k);
@@ -64,9 +104,18 @@ export function createPipeline(maxPictures = 2) {
     autoType: (key: string) => get(key).prep.auto,
 
     render(key: string, p: RenderParams): Mask {
-      const e = get(key);
+      const entry = get(key);
+      let e: Level = entry;
+      if (p.preview && !p.lock && Math.max(entry.prep.width, entry.prep.height) >= PREVIEW_MIN) {
+        if (!entry.preview) {
+          stats.previews++;
+          // Same picture type as the full size, so the preview reads it the same way.
+          entry.preview = { prep: { ...prepare(halve(entry.prep.px)), auto: entry.prep.auto }, evidence: new Map() };
+        }
+        e = entry.preview;
+      }
       const { prep } = e;
-      const type = p.type ?? prep.auto;
+      const type = p.type ?? entry.prep.auto;
       const s = smoothStep(p.smoothness);
       const evKey = `${type}|${s}`;
       const id = `${evKey}|${p.darkness}`;

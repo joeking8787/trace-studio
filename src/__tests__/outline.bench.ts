@@ -53,6 +53,13 @@ describe('new outlines at 1000 px, by picture type', async () => {
     bench(`${name}: Line Darkness change`, () => void p.render('a', { darkness: (d = (d + 7) % 100), smoothness: 45, style: 'bold' }));
     bench(`${name}: Smoothness change`, () => void p.render('a', { darkness: 72, smoothness: (sm = (sm + 15) % 100), style: 'bold' }));
     bench(`${name}: Lock version`, () => void p.render('a', { darkness: 72, smoothness: 45, style: 'bold', lock: true }));
+    // While a slider moves: the half-size preview (what the screen shows until it rests).
+    const q = createPipeline();
+    q.load('a', px);
+    q.render('a', { darkness: 72, smoothness: 45, style: 'bold', preview: true });
+    let qd = 0, qs = 0;
+    bench(`${name}: Line Darkness change, preview`, () => void q.render('a', { darkness: (qd = (qd + 7) % 100), smoothness: 45, style: 'bold', preview: true }));
+    bench(`${name}: Smoothness change, preview`, () => void q.render('a', { darkness: 72, smoothness: (qs = (qs + 15) % 100), style: 'bold', preview: true }));
   }
 });
 

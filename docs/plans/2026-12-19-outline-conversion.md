@@ -59,7 +59,17 @@ Desktop Node timings at 1000 px (`npm run bench`):
 | House (flat) | 205 ms | 34 ms | 188 ms | 5 ms |
 | Cat (photo) | 259 ms | 124 ms | 274 ms | 9 ms |
 
-Against the budgets (about 20 ms desktop for Line Darkness, 200 ms for Smoothness, 600 ms first outline), Line Darkness is over for every type and Smoothness is over for photos. The work runs in the worker, so the screen stays responsive, but the outline lags behind the slider. The main cost is the cleanup that follows every threshold change: thinning, gap bridging and removing specks. Next step: cache the thinned candidates per threshold band, or thin only the pixels that changed.
+Against the budgets (about 20 ms desktop for Line Darkness, 200 ms for Smoothness, 600 ms first outline), these full-size numbers are over for Line Darkness on every type and for Smoothness on photos. The main cost is the cleanup that follows every threshold change: thinning, gap bridging and removing specks. Even the shared cleanup alone takes 20–26 ms.
+
+**Fixed with previews (2026-12-19).** While a slider moves, the outline is made from a half-size copy of the picture, about 4× fewer pixels, with its own caches. The full-size outline follows 200 ms after the last change, and only the full size is saved or turned into SVG. The worker builds the half-size caches in idle time after each full outline, so the first drag is quick too. Pictures under 600 px, and Lock, always use full size.
+
+| Per change, desktop Node, 1000 px | Line Darkness, full | Line Darkness, preview | Smoothness, full | Smoothness, preview |
+|---|---|---|---|---|
+| Doodle | 57 ms | 14 ms | 98 ms | 23 ms |
+| House | 36 ms | 11 ms | 194 ms | 54 ms |
+| Cat photo | 122 ms | 17 ms | 253 ms | 57 ms |
+
+In Chromium, dragging Line Darkness on a 1000 px photo reaches the screen in 15–30 ms per step, measured from input to canvas draw and including the worker round trip. The full size replaces the preview about 0.2 s after letting go. The preview can lose fine texture and thin colour strips (the house loses part of an inner roof line), and that's visible only while dragging.
 
 Known weaknesses, checked by eye on the contact sheet:
 - Dog ears on the flat fixtures still show two lines about 4 px apart, where a dark outline meets a darker fill.

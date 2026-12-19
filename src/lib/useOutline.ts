@@ -5,13 +5,18 @@ import type { Mask } from './outline/pipeline';
 import type { ShownSketch } from './export';
 import type { SketchOptions } from './sketch';
 
-/** Time without slider changes after which the outline is saved as a PNG. */
+/** Time after the full-size outline appears, without changes, before it is saved as a PNG. */
 const SETTLE_MS = 600;
+/** Time after the last slider change before the full-size outline replaces the quick preview. */
+const REST_MS = 200;
 
 interface Shown {
   /** The picture this outline belongs to (it is saved to that record even after a switch). */
   recordId: string;
+  photo: Blob;
   mask: Mask;
+  /** A quick half-size outline shown while a slider moves; files are made from the full size. */
+  preview?: boolean;
   params: SketchOptions;
   png?: Promise<Blob>;
   svg?: Promise<string>;
@@ -23,7 +28,8 @@ interface Shown {
  *
  * Shows the picture's stored sketch until the live outline is ready, remakes the outline (in
  * the worker) whenever a setting changes, and returns it as a mask to draw on a canvas: no PNG
- * in between. Once the sliders rest, the PNG and the SVG are made once: the SVG replaces the
+ * in between. While a slider moves the outline is a quick half-size preview; the full-size
+ * one follows REST_MS after the last change. Once the sliders rest, the PNG and the SVG are made once: the SVG replaces the
  * canvas on screen (crisp at any zoom) and both are handed to `onSave`. While `locked`, also
  * makes the extra-bold Lock version, shown as SVG too. `current()` gives the files of what is
  * on screen now, for Save Outline.
@@ -46,8 +52,15 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   const latest = useRef({ record, onSave });
   latest.current = { record, onSave };
 
-  const pngOf = (s: Shown) => (s.png ??= client.png(s.mask));
-  const svgOf = (s: Shown) => (s.svg ??= client.svg(s.mask));
+  /** The full-size mask of what is shown (made now if a preview is showing). */
+  const fullOf = async (s: Shown): Promise<Mask> => {
+    if (!s.preview) return s.mask;
+    const m = await client.render(s.recordId, s.photo, s.params);
+    if (!m) throw new Error('Replaced by a newer outline');
+    return m;
+  };
+  const pngOf = (s: Shown) => (s.png ??= fullOf(s).then((m) => client.png(m)));
+  const svgOf = (s: Shown) => (s.svg ??= fullOf(s).then((m) => client.svg(m)));
   const save = (s: Shown) => {
     if (s.saved) return;
     s.saved = true;
@@ -74,23 +87,32 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   useEffect(() => {
     if (!active || !record) return;
     // The first outline of a picture that already has a sketch is only shown, not saved again.
-    const stored = !shown.current && !!record.sketch;
+    const first = !shown.current;
+    const stored = first && !!record.sketch;
     let cancelled = false;
     const p: SketchOptions = { darkness, smoothness, style, type };
-    client.render(record.id, record.photo, p).then((m) => {
+    const show = (preview: boolean) => client.render(record.id, record.photo, { ...p, preview }).then((m) => {
       if (cancelled || !m) return;
-      shown.current = { recordId: record.id, mask: m, params: p, saved: stored };
+      shown.current = { recordId: record.id, photo: record.photo, mask: m, params: p, preview, saved: stored };
       setMask(m);
     }).catch(() => {});
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    if (first) void show(false);
+    else {
+      // A slider moved: a quick preview now, the full size once it rests.
+      void show(true);
+      rest = setTimeout(() => void show(false), REST_MS);
+    }
     return () => {
       cancelled = true;
+      clearTimeout(rest);
     };
   }, [active, record?.id, darkness, smoothness, style, type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save once the sliders rest, and on leaving the screen.
   useEffect(() => {
     const s = shown.current;
-    if (!s) return;
+    if (!s || s.preview) return; // the full size is on its way
     const t = setTimeout(() => {
       save(s);
       svgOf(s).then((svg) => shown.current === s && setVector({ mask: s.mask, svg })).catch(() => {});

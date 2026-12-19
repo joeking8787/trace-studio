@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEngine, handleRequest, type EngineIO, type Response } from '../lib/outline/engine';
 import { outline } from '../lib/outline/routes';
-import { noiseSquareInFrame } from './helpers/fixtures';
+import { noiseSquareInFrame, photoLike } from './helpers/fixtures';
 
 const px = noiseSquareInFrame();
 const photo = new Blob(['photo']);
@@ -25,6 +25,19 @@ describe('outline engine', () => {
     expect((await e.render(1, 'a', photo, opts))!.alpha).toEqual(outline(px, opts).alpha);
     await e.render(2, 'a', photo, { ...opts, darkness: 10 });
     expect(io.decodes).toBe(1);
+  });
+
+  it('gets the quick preview ready after a full outline, while idle', async () => {
+    const big = photoLike(800, 600);
+    const e = createEngine({ decode: async () => big, encode: async () => new Blob() });
+    await e.render(1, 'a', photo, opts);
+    expect(e.pipeline.stats.previews).toBe(0);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(e.pipeline.stats.previews).toBe(1);
+    // The first preview request then reuses it.
+    const builds = e.pipeline.stats.evidenceBuilds;
+    expect((await e.render(2, 'a', photo, { ...opts, darkness: 40, preview: true }))!.width).toBe(400);
+    expect(e.pipeline.stats.evidenceBuilds).toBe(builds);
   });
 
   it('decodes once when two requests for a new picture come together', async () => {

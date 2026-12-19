@@ -63,7 +63,14 @@ export function createEngine(io: EngineIO) {
       if (latest.get(ch) !== id) return null;
       // Another picture may have pushed this one out of the cache while decoding.
       if (!pipe.has(key)) await ensure(key, photo);
-      return pipe.render(key, params);
+      const mask = pipe.render(key, params);
+      // Get the quick preview ready while nothing else is asked, so a first drag is quick too.
+      if (!params.preview && !params.lock) {
+        setTimeout(() => {
+          if (latest.get(ch) === id && pipe.has(key)) pipe.render(key, { ...params, preview: true });
+        }, 0);
+      }
+      return mask;
     },
 
     png: (mask: Mask) => io.encode(mask),
