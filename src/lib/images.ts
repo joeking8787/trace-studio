@@ -13,11 +13,19 @@ export async function normalizePhoto(file: Blob): Promise<Blob> {
   const img = await loadImage(file);
   const { w, h } = fitSize(img.width, img.height, PHOTO_MAX);
   const ctx = drawScaled(img, w, h, domCanvas) as CanvasRenderingContext2D;
-  // JPEG has no transparency: put see-through parts on white paper.
+  // Keep see-through parts (icons, stickers) as PNG: the outline treats them as paper and
+  // draws the shape's edge. Everything else becomes a smaller JPEG.
+  if (hasTransparency(ctx.getImageData(0, 0, w, h).data)) return canvasToBlob(ctx.canvas, 'image/png');
   ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, w, h);
   return canvasToBlob(ctx.canvas, 'image/jpeg', 0.9);
+}
+
+/** True when some pixels are clearly see-through (alpha below 250), in RGBA data. */
+export function hasTransparency(rgba: Uint8ClampedArray | Uint8Array): boolean {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 250) return true;
+  return false;
 }
 
 let oneOff = 0;
