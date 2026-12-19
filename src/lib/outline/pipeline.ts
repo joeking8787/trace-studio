@@ -18,6 +18,8 @@ export interface RenderParams extends SketchOptions {
   lock?: boolean;
   /** Quick half-size outline while a slider moves (pictures over PREVIEW_MIN px). */
   preview?: boolean;
+  /** A full-size outline for saving files: never replaced by a newer render, nor replacing one. */
+  files?: boolean;
 }
 
 /** Pictures smaller than this (long side) get no half-size preview: it would lose detail. */

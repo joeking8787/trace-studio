@@ -78,9 +78,11 @@ export function createOutlineClient(opts: { makeWorker?: () => WorkerLike; local
     async render(key, photo, params) {
       const id = nextId++;
       const ch = channelOf(key, params);
-      const prev = latest.get(ch);
-      latest.set(ch, id);
-      if (prev !== undefined) settle({ type: 'skipped', id: prev });
+      if (ch !== undefined) {
+        const prev = latest.get(ch);
+        latest.set(ch, id);
+        if (prev !== undefined) settle({ type: 'skipped', id: prev });
+      }
       const res = await ask({ type: 'render', id, key, photo, params });
       if (res.type === 'mask') return res.mask;
       if (res.type === 'skipped') return null;

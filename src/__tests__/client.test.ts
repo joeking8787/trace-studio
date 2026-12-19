@@ -51,6 +51,16 @@ describe('outline client', () => {
     expect(await second).not.toBeNull();
   });
 
+  it('a render for files is never replaced, and replaces nothing', async () => {
+    const c = createOutlineClient({ localIO: io() });
+    const live = c.render('a', photo, opts);
+    const files = c.render('a', photo, { ...opts, files: true });
+    const newer = c.render('a', photo, { ...opts, darkness: 90 });
+    expect(await live).toBeNull();
+    expect(await files).not.toBeNull();
+    expect(await newer).not.toBeNull();
+  });
+
   it('hands waiting requests to the page if the worker breaks', async () => {
     const w = new FakeWorker(io());
     w.postMessage = vi.fn(); // never answers

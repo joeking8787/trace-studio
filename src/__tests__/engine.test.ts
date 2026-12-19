@@ -57,6 +57,18 @@ describe('outline engine', () => {
     expect(second!.alpha).toEqual(outline(px, { ...opts, darkness: 90 }).alpha);
   });
 
+  it('a render for files neither replaces another nor is replaced', async () => {
+    const e = createEngine(fakeIO());
+    const [live, files, newer] = await Promise.all([
+      e.render(1, 'a', photo, opts),
+      e.render(2, 'a', photo, { ...opts, files: true }),
+      e.render(3, 'a', photo, { ...opts, darkness: 90 }),
+    ]);
+    expect(live).toBeNull(); // replaced by the newer live render only
+    expect(files!.alpha).toEqual(outline(px, opts).alpha);
+    expect(newer).not.toBeNull();
+  });
+
   it('a Lock render does not replace a normal one', async () => {
     const e = createEngine(fakeIO());
     const [normal, lock] = await Promise.all([e.render(1, 'a', photo, opts), e.render(2, 'a', photo, { ...opts, lock: true })]);

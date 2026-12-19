@@ -30,8 +30,12 @@ export type Response =
 /** Lets messages that are already waiting arrive, so only the newest render runs. */
 const yieldTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/** Requests for the same picture and kind (normal or Lock) replace each other. */
-export const channelOf = (key: string, p: RenderParams) => (p.lock ? `${key}|lock` : key);
+/**
+ * Requests for the same picture and kind (normal or Lock) replace each other. Renders for
+ * saving files have no channel: they always run, and replace nothing.
+ */
+export const channelOf = (key: string, p: RenderParams): string | undefined =>
+  (p.files ? undefined : p.lock ? `${key}|lock` : key);
 
 export function createEngine(io: EngineIO) {
   const pipe = createPipeline();
@@ -56,18 +60,19 @@ export function createEngine(io: EngineIO) {
     /** The mask, or null if a newer request for the same channel came in meanwhile. */
     async render(id: number, key: string, photo: Blob, params: RenderParams): Promise<Mask | null> {
       const ch = channelOf(key, params);
-      latest.set(ch, id);
+      const replaced = () => ch !== undefined && latest.get(ch) !== id;
+      if (ch !== undefined) latest.set(ch, id);
       await yieldTask();
-      if (latest.get(ch) !== id) return null;
+      if (replaced()) return null;
       await ensure(key, photo);
-      if (latest.get(ch) !== id) return null;
+      if (replaced()) return null;
       // Another picture may have pushed this one out of the cache while decoding.
       if (!pipe.has(key)) await ensure(key, photo);
       const mask = pipe.render(key, params);
       // Get the quick preview ready while nothing else is asked, so a first drag is quick too.
-      if (!params.preview && !params.lock) {
+      if (ch !== undefined && !params.preview && !params.lock) {
         setTimeout(() => {
-          if (latest.get(ch) === id && pipe.has(key)) pipe.render(key, { ...params, preview: true });
+          if (!replaced() && pipe.has(key)) pipe.render(key, { ...params, preview: true });
         }, 0);
       }
       return mask;

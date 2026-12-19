@@ -18,6 +18,8 @@ interface Shown {
   /** A quick half-size outline shown while a slider moves; files are made from the full size. */
   preview?: boolean;
   params: SketchOptions;
+  /** The full-size mask, for files, when a preview is shown. */
+  full?: Promise<Mask>;
   png?: Promise<Blob>;
   svg?: Promise<string>;
   saved?: boolean;
@@ -53,17 +55,21 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   latest.current = { record, onSave };
 
   /** The full-size mask of what is shown (made now if a preview is showing). */
-  const fullOf = async (s: Shown): Promise<Mask> => {
-    if (!s.preview) return s.mask;
-    const m = await client.render(s.recordId, s.photo, s.params);
-    if (!m) throw new Error('Replaced by a newer outline');
-    return m;
-  };
+  // Made once per outline, on its own channel, so live renders can't replace it (nor it them).
+  const fullOf = (s: Shown): Promise<Mask> => (s.preview
+    ? (s.full ??= client.render(s.recordId, s.photo, { ...s.params, files: true }).then((m) => {
+      if (!m) throw new Error('Replaced by a newer outline');
+      return m;
+    }))
+    : Promise.resolve(s.mask));
   const pngOf = (s: Shown) => (s.png ??= fullOf(s).then((m) => client.png(m)));
   const svgOf = (s: Shown) => (s.svg ??= fullOf(s).then((m) => client.svg(m)));
+  // The settings of the sketch the record holds (as far as this screen knows), per picture.
+  const kept = useRef<{ id: string; params?: SketchOptions }>();
   const save = (s: Shown) => {
     if (s.saved) return;
     s.saved = true;
+    if (kept.current?.id === s.recordId) kept.current.params = s.params;
     // The SVG is a bonus: if it fails, the PNG is still kept.
     Promise.all([pngOf(s), svgOf(s).catch(() => undefined)])
       .then(([png, svg]) => latest.current.onSave(s.recordId, png, s.params, svg))
@@ -86,11 +92,15 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   const { darkness, smoothness, style, type } = params;
   useEffect(() => {
     if (!active || !record) return;
-    // The first outline of a picture that already has a sketch is only shown, not saved again.
     const first = !shown.current;
-    const stored = first && !!record.sketch;
-    let cancelled = false;
     const p: SketchOptions = { darkness, smoothness, style, type };
+    // An outline with the settings of the record's sketch is only shown, not saved again. Older
+    // records don't know their settings: theirs are taken to be the ones they open with.
+    if (kept.current?.id !== record.id) {
+      kept.current = { id: record.id, params: record.sketch ? record.sketchParams ?? p : undefined };
+    }
+    const stored = !!kept.current.params && sameSettings(kept.current.params, p);
+    let cancelled = false;
     const show = (preview: boolean) => client.render(record.id, record.photo, { ...p, preview }).then((m) => {
       if (cancelled || !m) return;
       shown.current = { recordId: record.id, photo: record.photo, mask: m, params: p, preview, saved: stored };
@@ -151,4 +161,8 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   const shownMask = active ? (locked && lockMask) || mask : undefined;
   const v = shownMask && shownMask === lockMask ? lockVector : vector;
   return { mask: shownMask, svg: v && v.mask === shownMask ? v.svg : undefined, current };
+}
+
+function sameSettings(a: SketchOptions, b: SketchOptions) {
+  return a.darkness === b.darkness && a.smoothness === b.smoothness && a.style === b.style && a.type === b.type;
 }
