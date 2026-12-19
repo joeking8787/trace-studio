@@ -20,6 +20,28 @@ src/lib/outline/
 src/lib/sketch.ts  kept as a thin shim over outline/ (no import changes needed elsewhere)
 ```
 
+## Status (2026-12-19)
+
+Phase 0 and Phase 1 are done on `claude/outline-conversion-plan`. Phase 2 hasn't started.
+
+Desktop Node timings at 1000×750 (`npm run bench`; an iPad will be slower):
+
+| | Before | After |
+|---|---|---|
+| Line Darkness change, bold | 46.5 ms + PNG encode, decode in `<img>` | 11.4 ms, in the worker, drawn straight to a canvas |
+| Lock mode bold lines | PNG decode + 11.3 ms dilate + PNG encode | 11.2 ms from the cached picture, no PNG |
+| Dilate r1 / r2 | 10.3 / 11.3 ms | 6.2 / 8.1 ms |
+| Main-thread long tasks while dragging Line Darkness (Chromium) | not measured | none |
+
+How it differs from the plan below:
+- Module layout: the pure stages stay in `src/lib/sketch.ts`. `src/lib/outline/` holds `morph.ts`, `pipeline.ts`, `engine.ts` (the shared worker/page service), `io.ts`, `worker.ts` and `client.ts`. The live-outline hook is `src/lib/useOutline.ts`.
+- `SKETCH_MAX` is still 1000. Raise it to 1200 only after timing on an iPad.
+- Real-image fixtures (Task 0.2) aren't added yet. The quality checks use synthetic pictures only. The texture-clutter gap (Q6) can't be shown with synthetic noise, so it needs a real photo.
+- Task 1.6 (stepped downscale) made no measurable difference in Chromium. The expected gain on Safari hasn't been checked.
+- Worker and page decodes differ by about 0.01 % of pixels with the high-quality smoothing, so they aren't bit-identical. The pipeline's output is identical to the old `sketchAlpha` for the same pixels.
+
+Still to check by hand on an iPad: sliders feel instant, Lock, Save Outline, the batch screen, and the page fallback on iPadOS < 16.4.
+
 ---
 
 ## Phase 0: Baseline (½ day)
