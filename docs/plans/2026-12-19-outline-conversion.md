@@ -1,0 +1,152 @@
+# Plan: Better outline conversion
+
+Spec: [`docs/specs/2026-12-19-outline-conversion-design.md`](../specs/2026-12-19-outline-conversion-design.md)
+
+**Approach:** measure first, then make it fast without changing how it looks (Phase 1), then improve quality route by route behind the new architecture (Phase 2), then add vector output (Phase 3). Every task follows TDD: write the failing test, implement, then `npm test && npm run build` green and commit. Each phase can ship on its own.
+
+**Module layout at the end:**
+
+```
+src/lib/outline/
+  prep.ts        decode, downscale, gray/alpha planes, stats thumbnail
+  classify.ts    picture-type classifier
+  filters.ts     boxBlur, guidedFilter, sobelColour, nms, hysteresis, sauvola
+  quantize.ts    median-cut + mode filter + region borders
+  morph.ts       zhangSuenThin, components, bridgeGaps, distanceTransform, stroke
+  pipeline.ts    staged, cached render(key, params) → centreline → stroked mask
+  vector.ts      (phase 3) contours → simplified Bézier SVG
+  worker.ts      message handling over pipeline.ts
+  client.ts      main-thread API: load(), render(), toPng(), with a fallback when no worker
+src/lib/sketch.ts  kept as a thin shim over outline/ (no import changes needed elsewhere)
+```
+
+---
+
+## Phase 0: Baseline (½ day)
+
+### Task 0.1: Benchmark script
+- Create `scripts/bench.ts`: synthetic 1200×900 photo-like and line-art images. Time each stage of `sketchAlpha` and the whole run for each style, median of 7 runs.
+- Add `"bench": "vitest bench"` with `src/__tests__/outline.bench.ts` (vitest `bench()`), so no new tooling is needed.
+- Record the baseline numbers in the PR description.
+
+### Task 0.2: Fixture corpus and quality helpers
+- `src/__tests__/fixtures/synthetic.ts`: generators `bar(w)`, `ring()`, `outlinedBlob()`, `twoTone(rgbA, rgbB)`, `noiseSquareInFrame()`, `blank()`.
+- `src/__tests__/fixtures/*.png`: about 12 small CC0/MIT images (see spec §5), with a `LICENSES.md` giving the source of each.
+- `src/__tests__/helpers/metrics.ts`: `inkRuns(row)`, `has2x2(mask)`, `components(mask)`, `eulerNumber(mask)`, `inkFractionInside(mask, rect)`.
+- Add the spec §5 checks as `it.todo` (or `it.fails`) so the gap is visible. Q1 (`inkRuns` on the 8 px bar === 1) **fails today**, as confirmed.
+
+---
+
+## Phase 1: Speed and correctness, same look (2–3 days)
+
+Visual output must stay pixel-identical, or within ±1 % ink, to the current `sketchAlpha` for the same params. Add a test asserting that.
+
+### Task 1.1: Persist sketch params (P6, P7)
+- `src/lib/db.ts`: add an optional `sketchParams` to `PictureRecord` (spec §3.8).
+- `src/lib/trace.ts`: `newTrace(subject, params?)` seeds darkness and smoothness from params.
+- `src/App.tsx`: `pick()` passes `rec.sketchParams`. `onToyPhoto` and `onSketch` save params. `onSketch(recordId, blob, params)`.
+- `src/components/Stage.tsx:44`: use `record.sketchParams?.style ?? 'bold'`.
+- `src/components/BatchScreen.tsx:41`: save `{darkness: 72, smoothness: 45, style}` on the record.
+- Tests: `db.test.ts` round-trips params. A new `trace.test.ts` case for `newTrace` seeding.
+
+### Task 1.2: Faster morphology (P5)
+- `morph.ts`: `dilateSquare(alpha, w, h, r)` as a separable running max (van Herk/Gil-Werman, or two 1D passes with a monotonic deque), O(n) for any r.
+- `sketch.ts` `dilate` delegates to it. The existing test "dilate grows a dot into a 3×3 block" must still pass. Add a random-mask test against the old O(r²) version for r = 1..4.
+
+### Task 1.3: Staged cache in the pure pipeline (P1, P8)
+- `pipeline.ts`: `createPipeline()` returns `{ load(key, pixels), render(key, params) }`. It caches gray (per key), blurred plus Sobel magnitude (per key + smoothness), and the percentile histogram (per key + smoothness). A darkness-only change re-thresholds from the cached magnitude.
+- Keys are record ids, in an LRU of 3.
+- Test: a spy shows `sobel` called once across 5 renders that change only darkness. Output equals `sketchAlpha`.
+
+### Task 1.4: Web Worker plus client with fallback (P2)
+- `worker.ts`: handles `load`, `render`, `toPng`. Transfer the `ArrayBuffer`. Track the latest `jobId` per key and drop superseded results.
+- `client.ts`: `outlineClient()` uses `new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })` when `Worker` and `OffscreenCanvas` exist, otherwise calls the pipeline directly on the main thread.
+- `vite.config.ts`: check that the worker chunk is in `dist/` and in the workbox precache manifest (`globPatterns` already covers `**/*.js`). Run the check with `npm run build`, then grep `dist/sw.js`.
+- Tests: `client.test.ts` in jsdom (no Worker) takes the fallback and returns the same mask. Worker message handling is tested by importing `worker.ts`'s `handle(msg)` directly.
+
+### Task 1.5: Canvas preview, PNG only when settled (P3, P4)
+- `Stage.tsx`: for sketch subjects, render `<canvas>` sized to the mask in place of `<img>`, painting black with the mask as alpha. A `useOutline(record, params)` hook in `hooks.ts` returns `{mask, w, h}` from the client (debounce 0 ms for darkness, 80 ms for smoothness).
+- PNG encode (`client.toPng(key)`) runs 600 ms after the last change and on unmount. That result goes to `onSketch` (IDB) and to `onShownSketch` (Save Outline).
+- Lock bold: `client.render(key, {...params, lock: true})` re-strokes from the cached mask, which replaces `boldSketch`'s decode and re-encode. Remove `boldSketch` once nothing uses it.
+- Check by hand on a device or in the iPad simulator: drag and pinch stay smooth while dragging the sliders (Performance panel: no long tasks > 50 ms).
+
+### Task 1.6: Better decode and downscale (Q8)
+- `prep.ts`: `decodeToPixels(blob, max)` uses `createImageBitmap` with `resizeQuality: 'high'` when supported, otherwise stepped halving. Raise `SKETCH_MAX` to 1200 only once 1.3–1.5 are measured under budget.
+- This changes how it looks slightly (it gets better), so update the ±1 % identity test to compare only at equal input pixels.
+
+**Phase 1 exit:** baseline vs new bench numbers; all the old tests plus the new ones green; build OK; precache includes the worker.
+
+---
+
+## Phase 2: Quality (4–6 days)
+
+Each route sits behind `type` in params. Until 2.6 lands, the classifier is off and `type: 'photo'` maps to the legacy path, so each task can ship alone.
+
+### Task 2.1: Keep alpha, PNG for icons (Q7)
+- `images.ts` `normalizePhoto`: detect alpha (scan the decoded thumbnail). If any alpha < 250, re-encode as PNG, otherwise JPEG q0.9 as now.
+- `prep.ts` keeps an alpha plane next to the gray one.
+- Test: a transparent PNG survives as `image/png` with alpha. An opaque photo stays JPEG.
+
+### Task 2.2: Thinning, components, gap bridging, round stroke (Q2, Q5, Q9)
+- `morph.ts`: `zhangSuenThin`, `labelComponents` (union-find), `dropShort(mask, minLen)`, `bridgeGaps(mask, maxGap)`, `distanceTransform` (Felzenszwalb 1D two-pass), `stroke(centre, width, aa=true)`.
+- Unit tests: thinning a 7 px bar gives a 1 px line. `dropShort` removes a 10 px fragment and keeps a 200 px line. `bridgeGaps` joins a line broken by a 4 px gap. The stroke of a single dot is a disc whose area is within 15 % of πr².
+- Wire into the legacy photo path: threshold → thin → clean → stroke. This alone fixes the lumpy lines.
+
+### Task 2.3: Ink route for line art (Q1)
+- `filters.ts`: `sauvola(gray, w, h, win, k)` using integral images (sum and sum of squares).
+- `pipeline.ts` route `line`: sauvola → thin → clean → stroke.
+- Tests: the 8 px and 2 px bars give one run each. A Quick, Draw! fixture: ≥ 95 % of the original stroke pixels lie within 3 px of output ink, and no row has two runs where the original had one.
+
+### Task 2.4: Region route for flat art (Q4, Q11)
+- `quantize.ts`: `medianCut(rgb, alpha, k)`, `modeFilter3(labels)`, `regionBorders(labels, alpha, minDeltaE)`. ΔE comes from a small sRGB→Lab conversion.
+- Route `flat`: quantize (k from smoothness) → mode filter → borders ∪ alpha silhouette → thin → clean → stroke.
+- Tests: `twoTone(red, green)` gives one border line. A transparent emoji fixture gives a closed outer silhouette (one outer component). A JPEG-ringed icon at default settings gives less than 1 % of ink as components shorter than L.
+
+### Task 2.5: Edge route for photos (Q2, Q3, Q6)
+- `filters.ts`: `contrastStretch`, `guidedFilter(I, r, eps)` (box filters reused from `blur`), `sobelColour` (max over L, a, b, or over R, G, B), `nonMaxSuppress(mag, gx, gy)`, `hysteresis(nms, hi, lo)` (BFS from strong pixels), and optional `localNormalise(mag, R)`.
+- Percentiles come from NMS ridge pixels only.
+- Tests: `noiseSquareInFrame` gives ≥ 90 % of ink on the frame at smoothness 45. A blank image gives no ink. A darkness sweep is monotonic. A faint circle (contrast 12) next to a strong square (contrast 200) has both outlines present.
+
+### Task 2.6: Classifier plus UI chips
+- `classify.ts`: stats from a 256 px thumbnail (spec §3.3), returning `'line' | 'flat' | 'photo'`.
+- Tune thresholds against the fixtures. Target ≥ 11/12 correct, with a table test listing each fixture's expected type.
+- Store the type in `sketchParams.type` the first time it is made.
+- `Stage.tsx`: a chip row "Drawing · Cartoon · Photo" (existing `.chips`/`.chip` styles) for sketch subjects. A change re-renders and persists.
+- `BatchScreen.tsx`: classify each picture automatically (no UI change).
+
+### Task 2.7: Contact sheet for review
+- `scripts/contact-sheet.mjs`: Playwright loads a small page (`scripts/review.html`) that runs `client.ts` on every fixture × route × style, and writes `dist-review/contact.html` plus a PNG. Add `"contact-sheet"` to package.json and `dist-review/` to `.gitignore`.
+
+**Phase 2 exit:** every spec §5 check green; bench within budgets; contact sheet reviewed by an adult; tested on a real iPad with a toy photo, a camera-roll photo, an emoji, a kawaii icon, a doodle and Pixabay clip art.
+
+---
+
+## Phase 3: Crisp at any size (2–3 days)
+
+### Task 3.1: Vectoriser
+- `vector.ts`: `traceContours(alpha, w, h)` (marching squares, sub-pixel), `rdp(points, eps)`, `toBezierPath(points)` (Catmull-Rom → cubic), `maskToSvg(mask, w, h): string`.
+- Tests: a filled square becomes about 4 corners after RDP. A disc's path area is within 3 % of the raster area. Output parses as SVG in jsdom. Timing: 1200 px doodle ≤ 80 ms (bench).
+
+### Task 3.2: Use the vector on the Stage, in Lock and in export
+- Stage: render the SVG for sketch subjects once the settled render finishes (the canvas stays as the live preview while dragging sliders).
+- `export.ts`: rasterise the SVG at 2400 px (long side) for Save Outline. Add "Save as SVG" to `SavePopover.tsx`.
+- Store `sketchSvg?: string` on the record next to `sketch` (PNG kept for thumbnails and fallback).
+- Test: the `renderOutline` canvas size is ≥ 2400 px for a sketch subject.
+
+---
+
+## Phase 4 (optional, not scheduled): subject focus
+On-device background removal so photos lose background clutter. Look at small segmentation models (< 10 MB, WASM or WebGPU) against iPad performance before committing to it.
+
+---
+
+## Order and estimates
+
+| Phase | Tasks | Estimate | Ships alone |
+|---|---|---|---|
+| 0 | 0.1–0.2 | ½ day | yes (tests only) |
+| 1 | 1.1–1.6 | 2–3 days | yes: faster, settings kept, same look |
+| 2 | 2.1–2.7 | 4–6 days | yes, route by route |
+| 3 | 3.1–3.2 | 2–3 days | yes |
+
+Highest value for the effort: **1.1** (a real bug: settings and style are lost), **2.3** (double lines on every doodle, icon and clip-art result), **1.3 + 1.5** (sliders feel instant).
