@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEngine, handleRequest, type EngineIO, type Response } from '../lib/outline/engine';
-import { outline } from '../lib/outline/routes';
+import { sketchAlpha } from '../lib/sketch';
 import { noiseSquareInFrame } from './helpers/fixtures';
 
 const px = noiseSquareInFrame();
@@ -19,10 +19,10 @@ const fakeIO = (): EngineIO & { decodes: number } => {
 const opts = { darkness: 72, smoothness: 45, style: 'bold' as const };
 
 describe('outline engine', () => {
-  it('renders the outline, decoding each picture once', async () => {
+  it('renders what sketchAlpha gives, decoding each picture once', async () => {
     const io = fakeIO();
     const e = createEngine(io);
-    expect((await e.render(1, 'a', photo, opts))!.alpha).toEqual(outline(px, opts).alpha);
+    expect((await e.render(1, 'a', photo, opts))!.alpha).toEqual(sketchAlpha(px, opts));
     await e.render(2, 'a', photo, { ...opts, darkness: 10 });
     expect(io.decodes).toBe(1);
   });
@@ -41,7 +41,7 @@ describe('outline engine', () => {
       e.render(2, 'a', photo, { ...opts, darkness: 90 }),
     ]);
     expect(first).toBeNull();
-    expect(second!.alpha).toEqual(outline(px, { ...opts, darkness: 90 }).alpha);
+    expect(second!.alpha).toEqual(sketchAlpha(px, { ...opts, darkness: 90 }));
   });
 
   it('a Lock render does not replace a normal one', async () => {
@@ -59,7 +59,7 @@ describe('outline engine', () => {
     expect(res.type).toBe('mask');
     if (res.type === 'mask') expect(transfer).toEqual([res.mask.alpha.buffer]);
 
-    await handleRequest(e, { type: 'png', id: 8, mask: { width: 1, height: 1, alpha: new Uint8ClampedArray(1), type: 'line' } }, (r) => out.push([r, undefined]));
+    await handleRequest(e, { type: 'png', id: 8, mask: { width: 1, height: 1, alpha: new Uint8ClampedArray(1) } }, (r) => out.push([r, undefined]));
     expect(out[1][0]).toMatchObject({ type: 'png', id: 8 });
   });
 

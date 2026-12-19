@@ -1,13 +1,15 @@
 /**
  * Makes outlines from pictures, keeping the slow steps so slider changes are quick:
- *   per picture:                     prepare (grayscale, picture type)
- *   per picture+type+Smoothness:     evidence (smoothing, edges or colour areas), last 2
- *   per picture+…+Line Darkness:     the clean centrelines (last one)
- * Line style and Lock only restyle the centrelines, which is cheap.
+ *   per picture:            grayscale
+ *   per picture+Smoothness: edge map (blur + Sobel + histogram), last 2 radii
+ *   per picture+settings:   the finished mask, for Lock mode
+ * Line Darkness and line style changes reuse the edge map and only re-threshold.
  * Pure code (no DOM), so it runs the same in a worker or on the main thread.
  */
-import type { Bytes, Pixels, SketchOptions } from '../sketch';
-import { centreline, evidence, prepare, smoothStep, styled, type Evidence, type PictureType, type Prep } from './routes';
+import {
+  edgeMap, edgesToAlpha, lockAlpha, smoothRadius, toGray,
+  type Bytes, type EdgeMap, type Pixels, type SketchOptions,
+} from '../sketch';
 
 export interface RenderParams extends SketchOptions {
   /** Extra-bold full-ink lines for Lock mode. */
@@ -19,21 +21,21 @@ export interface Mask {
   height: number;
   /** 0 = paper, 255 = full ink. */
   alpha: Bytes;
-  /** How the picture was read (the guess, unless the settings chose one). */
-  type: PictureType;
 }
 
 interface Entry {
-  prep: Prep;
-  evidence: Map<string, Evidence>; // oldest first
-  last?: { id: string; centre: Uint8Array };
+  width: number;
+  height: number;
+  gray: Float32Array;
+  edges: Map<number, EdgeMap>; // by blur radius, oldest first
+  last?: { key: string; alpha: Bytes };
 }
 
-const MAX_EVIDENCE = 2;
+const MAX_RADII = 2;
 
 export function createPipeline(maxPictures = 2) {
   const entries = new Map<string, Entry>(); // oldest first
-  const stats = { prepares: 0, evidenceBuilds: 0, centreBuilds: 0 };
+  const stats = { edgeBuilds: 0, grayBuilds: 0 };
 
   const touch = <K, V>(m: Map<K, V>, k: K, v: V) => {
     m.delete(k);
@@ -52,35 +54,29 @@ export function createPipeline(maxPictures = 2) {
     has: (key: string) => entries.has(key),
 
     load(key: string, px: Pixels) {
-      stats.prepares++;
-      touch(entries, key, { prep: prepare(px), evidence: new Map() });
+      stats.grayBuilds++;
+      touch(entries, key, { width: px.width, height: px.height, gray: toGray(px), edges: new Map() });
       while (entries.size > maxPictures) entries.delete(entries.keys().next().value!);
     },
 
-    /** The type the classifier picked for a loaded picture. */
-    autoType: (key: string) => get(key).prep.auto,
-
     render(key: string, p: RenderParams): Mask {
       const e = get(key);
-      const { prep } = e;
-      const type = p.type ?? prep.auto;
-      const s = smoothStep(p.smoothness);
-      const evKey = `${type}|${s}`;
-      const id = `${evKey}|${p.darkness}`;
-      let centre = e.last?.id === id ? e.last.centre : undefined;
-      if (!centre) {
-        let ev = e.evidence.get(evKey);
-        if (!ev) {
-          stats.evidenceBuilds++;
-          ev = evidence(prep, type, s);
-          while (e.evidence.size >= MAX_EVIDENCE) e.evidence.delete(e.evidence.keys().next().value!);
+      const { width: w, height: h } = e;
+      const id = `${p.darkness}|${smoothRadius(p.smoothness)}|${p.style}`;
+      let alpha = e.last?.key === id ? e.last.alpha : undefined;
+      if (!alpha) {
+        const r = smoothRadius(p.smoothness);
+        let edges = e.edges.get(r);
+        if (!edges) {
+          stats.edgeBuilds++;
+          edges = edgeMap(e.gray, w, h, p.smoothness);
+          while (e.edges.size >= MAX_RADII) e.edges.delete(e.edges.keys().next().value!);
         }
-        touch(e.evidence, evKey, ev);
-        stats.centreBuilds++;
-        centre = centreline(prep, ev, Math.min(1, Math.max(0, p.darkness / 100)), s);
-        e.last = { id, centre };
+        touch(e.edges, r, edges);
+        alpha = edgesToAlpha(edges, p);
+        e.last = { key: id, alpha };
       }
-      return { width: prep.width, height: prep.height, alpha: styled(prep, centre, p.style, p.lock), type };
+      return { width: w, height: h, alpha: p.lock ? lockAlpha(alpha, w, h) : alpha.slice() };
     },
   };
 }

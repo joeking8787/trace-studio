@@ -18,8 +18,6 @@ export interface SketchOptions {
   /** 0–100: blurs away small detail and noise before finding edges. */
   smoothness: number;
   style: LineStyle;
-  /** How to read the picture: a line drawing, flat colour art, or a photo. Unset: guess. */
-  type?: 'line' | 'flat' | 'photo';
 }
 
 export const DEFAULT_SKETCH: SketchOptions = { darkness: 72, smoothness: 45, style: 'bold' };

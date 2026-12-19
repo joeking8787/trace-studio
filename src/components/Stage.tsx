@@ -4,7 +4,6 @@ import type { PictureRecord } from '../lib/db';
 import { useBlobUrl, useElementSize, useWakeLock } from '../lib/hooks';
 import { alphaToInk, type SketchOptions } from '../lib/sketch';
 import type { Mask } from '../lib/outline/pipeline';
-import type { PictureType } from '../lib/outline/routes';
 import { useLiveOutline } from '../lib/useOutline';
 import {
   clampScale, darknessWord, fadeWord, HOME, scaleToSize, sizeToScale, sizeWord, smoothWord, stencilStroke,
@@ -33,15 +32,11 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
   const kind = trace.subject.kind;
   const stencil = trace.subject.kind === 'stencil' ? stencilById(trace.subject.id) : undefined;
 
-  // ----- live outline: remade when Line Darkness, Smoothness or the picture type change -----
-  // The type is guessed from the picture unless the person picked one (kept with the record).
-  const [type, setType] = useState<PictureType | undefined>(record?.sketchParams?.type);
-  useEffect(() => setType(record?.sketchParams?.type), [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ----- live outline: remade when Line Darkness or Smoothness change -----
   const live = useLiveOutline({
     record, active: kind === 'sketch', locked, onSave: onSketch,
-    params: { darkness: trace.darkness, smoothness: trace.smoothness, style: record?.sketchParams?.style ?? 'bold', type },
+    params: { darkness: trace.darkness, smoothness: trace.smoothness, style: record?.sketchParams?.style ?? 'bold' },
   });
-  const shownType = type ?? live.mask?.type;
   useEffect(() => onShownSketch(live.current), [live.current, onShownSketch]);
 
   // A photo, or a sketch's stored PNG until the live outline takes over.
@@ -184,8 +179,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
           onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
       )}
 
-      <Controls trace={trace} onChange={onChange} hidden={locked} onReset={reset}
-        type={shownType} onType={setType} />
+      <Controls trace={trace} onChange={onChange} hidden={locked} onReset={reset} />
       {locked && <LockLayer onUnlock={onUnlock} />}
     </div>
   );
@@ -238,16 +232,8 @@ function Slider({ id, label, icon, word, wordColor, color, value, onChange }: {
   );
 }
 
-const TYPES: { type: PictureType; label: string }[] = [
-  { type: 'line', label: 'Drawing' },
-  { type: 'flat', label: 'Cartoon' },
-  { type: 'photo', label: 'Photo' },
-];
-
-function Controls({ trace, onChange, hidden, onReset, type, onType }: {
+function Controls({ trace, onChange, hidden, onReset }: {
   trace: TraceState; onChange: (t: TraceState) => void; hidden: boolean; onReset: () => void;
-  /** The picture type the outline is made for (guessed until picked). */
-  type?: PictureType; onType: (t: PictureType) => void;
 }) {
   const kind = trace.subject.kind;
   const set = (patch: Partial<TraceState>) => onChange({ ...trace, ...patch });
@@ -268,19 +254,6 @@ function Controls({ trace, onChange, hidden, onReset, type, onType }: {
           {kind === 'sketch' && (
             <Slider id="smooth" label="Smoothness" icon={<WaveIcon size={24} color="#3F5E45" />} word={smoothWord(trace.smoothness)}
               wordColor="#3F5E45" color="#B7C8AF" value={trace.smoothness} onChange={(smoothness) => set({ smoothness })} />
-          )}
-          {kind === 'sketch' && (
-            <div className="picture-type">
-              <span id="ptype">Picture</span>
-              <div className="chips" role="group" aria-labelledby="ptype">
-                {TYPES.map((t) => (
-                  <button key={t.type} className={`chip${type === t.type ? ' on' : ''}`} aria-pressed={type === t.type}
-                    onClick={() => onType(t.type)} tabIndex={hidden ? -1 : 0}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           )}
         </>
       )}

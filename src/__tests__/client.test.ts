@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createOutlineClient, type WorkerLike } from '../lib/outline/client';
 import { createEngine, handleRequest, type EngineIO, type Request } from '../lib/outline/engine';
-import { outline } from '../lib/outline/routes';
+import { sketchAlpha } from '../lib/sketch';
 import { noiseSquareInFrame } from './helpers/fixtures';
 
 const px = noiseSquareInFrame();
@@ -30,15 +30,15 @@ describe('outline client', () => {
   it('renders through the worker', async () => {
     const w = new FakeWorker(io());
     const c = createOutlineClient({ makeWorker: () => w, localIO: io('local') });
-    expect((await c.render('a', photo, opts))!.alpha).toEqual(outline(px, opts).alpha);
+    expect((await c.render('a', photo, opts))!.alpha).toEqual(sketchAlpha(px, opts));
     expect(w.sent).toHaveLength(1);
-    expect(await (await c.png({ width: 1, height: 1, alpha: new Uint8ClampedArray(1), type: 'line' })).text()).toBe('png');
+    expect(await (await c.png({ width: 1, height: 1, alpha: new Uint8ClampedArray(1) })).text()).toBe('png');
   });
 
   it('works on the page when there is no worker', async () => {
     const c = createOutlineClient({ localIO: io('local') });
-    expect((await c.render('a', photo, opts))!.alpha).toEqual(outline(px, opts).alpha);
-    expect(await (await c.png({ width: 1, height: 1, alpha: new Uint8ClampedArray(1), type: 'line' })).text()).toBe('local');
+    expect((await c.render('a', photo, opts))!.alpha).toEqual(sketchAlpha(px, opts));
+    expect(await (await c.png({ width: 1, height: 1, alpha: new Uint8ClampedArray(1) })).text()).toBe('local');
   });
 
   it('a newer render of the same picture replaces an older one at once', async () => {
@@ -55,7 +55,7 @@ describe('outline client', () => {
     const c = createOutlineClient({ makeWorker: () => w, localIO: io() });
     const r = c.render('a', photo, opts);
     w.onerror!({ preventDefault() {} } as Event);
-    expect((await r)!.alpha).toEqual(outline(px, opts).alpha);
+    expect((await r)!.alpha).toEqual(sketchAlpha(px, opts));
     expect(w.terminated).toBe(true);
   });
 

@@ -22,7 +22,7 @@ src/lib/sketch.ts  kept as a thin shim over outline/ (no import changes needed e
 
 ## Status (2026-12-19)
 
-Phase 0, Phase 1 and Phase 2 are done on `claude/outline-conversion-plan`. Phase 2 notes are at the end of this section.
+Phase 0 and Phase 1 are done on `claude/outline-conversion-plan`. Phase 2 hasn't started.
 
 Desktop Node timings at 1000×750 (`npm run bench`; an iPad will be slower):
 
@@ -36,35 +36,11 @@ Desktop Node timings at 1000×750 (`npm run bench`; an iPad will be slower):
 How it differs from the plan below:
 - Module layout: the pure stages stay in `src/lib/sketch.ts`. `src/lib/outline/` holds `morph.ts`, `pipeline.ts`, `engine.ts` (the shared worker/page service), `io.ts`, `worker.ts` and `client.ts`. The live-outline hook is `src/lib/useOutline.ts`.
 - `SKETCH_MAX` is still 1000. Raise it to 1200 only after timing on an iPad.
+- Real-image fixtures (Task 0.2) aren't added yet. The quality checks use synthetic pictures only. The texture-clutter gap (Q6) can't be shown with synthetic noise, so it needs a real photo.
 - Task 1.6 (stepped downscale) made no measurable difference in Chromium. The expected gain on Safari hasn't been checked.
 - Worker and page decodes differ by about 0.01 % of pixels with the high-quality smoothing, so they aren't bit-identical. The pipeline's output is identical to the old `sketchAlpha` for the same pixels.
 
-Still to check by hand on an iPad: sliders feel instant, Lock, Save Outline, the batch screen, the type chips, and the page fallback on iPadOS < 16.4.
-
-### Phase 2 notes
-
-What landed:
-- Each picture is guessed as a drawing, flat colour art (cartoon/icon) or a photo (`src/lib/outline/classify.ts`), and the outline uses a route for that type (`routes.ts`): ink thinning for drawings, colour-region borders for flat art, guided-filter edges for photos. All 14 real fixtures in `src/__tests__/fixtures/` are classified right.
-- Every route ends with the same cleanup: drop specks, bridge small gaps, thin to a one-pixel centreline, then draw with round discs.
-- The tracing screen has "Drawing · Cartoon · Photo" chips under Picture. The guess is lit until the person picks one, and the pick is saved in `sketchParams.type`. The batch screen always uses the guess.
-- Pictures with see-through parts are kept as PNG on import. Everything else is still JPEG 0.9.
-- `npm run contact-sheet` writes `dist-review/contact.html`, with every fixture's outline next to its picture.
-- The live outline is now made as soon as a sketch opens, so the guessed type shows right away. Opening a picture doesn't save its stored sketch again. An outline is always saved to the record it was made for, even after switching pictures.
-
-Desktop Node timings at 1000 px (`npm run bench`):
-
-| Picture | First outline | Line Darkness change | Smoothness change | Lock |
-|---|---|---|---|---|
-| Doodle (drawing) | 110 ms | 55 ms | 97 ms | 2 ms |
-| House (flat) | 205 ms | 34 ms | 188 ms | 5 ms |
-| Cat (photo) | 259 ms | 124 ms | 274 ms | 9 ms |
-
-Against the budgets (about 20 ms desktop for Line Darkness, 200 ms for Smoothness, 600 ms first outline), Line Darkness is over for every type and Smoothness is over for photos. The work runs in the worker, so the screen stays responsive, but the outline lags behind the slider. The main cost is the cleanup that follows every threshold change: thinning, gap bridging and removing specks. Next step: cache the thinned candidates per threshold band, or thin only the pixels that changed.
-
-Known weaknesses, checked by eye on the contact sheet:
-- Dog ears on the flat fixtures still show two lines about 4 px apart, where a dark outline meets a darker fill.
-- Photos with busy texture (fur, grass) are still cluttered at high Line Darkness. The texture test allows up to 20 % ink in a textured patch, not the 10 % first planned.
-- A drawing set to "Photo" gives double lines around each stroke. That's the point of the chips, but nothing warns about it.
+Still to check by hand on an iPad: sliders feel instant, Lock, Save Outline, the batch screen, and the page fallback on iPadOS < 16.4.
 
 ---
 

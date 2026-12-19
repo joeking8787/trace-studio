@@ -8,8 +8,6 @@ import type { SketchOptions } from './sketch';
 const SETTLE_MS = 600;
 
 interface Shown {
-  /** The picture this outline belongs to (it is saved to that record even after a switch). */
-  recordId: string;
   mask: Mask;
   params: SketchOptions;
   png?: Promise<Blob>;
@@ -19,9 +17,9 @@ interface Shown {
 /**
  * The live outline of a picture on the tracing screen.
  *
- * Shows the picture's stored sketch until the live outline is ready, remakes the outline (in
- * the worker) whenever a setting changes, and returns it as a mask to draw on a canvas: no PNG
- * in between. Once the sliders rest, the PNG is made once and handed to `onSave`. While `locked`, also makes the
+ * Shows the picture's stored sketch until a slider moves, then remakes the outline (in the
+ * worker) and returns it as a mask to draw on a canvas: no PNG in between. Once the sliders
+ * rest, the PNG is made once and handed to `onSave`. While `locked`, also makes the
  * extra-bold Lock version. `current()` gives the PNG of what is on screen now, for Save Outline.
  */
 export function useLiveOutline({ record, active, params, locked, onSave }: {
@@ -36,43 +34,37 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
   const [mask, setMask] = useState<Mask>();
   const [lockMask, setLockMask] = useState<Mask>();
   const shown = useRef<Shown>();
+  const skipFirst = useRef(!!record?.sketch);
   const latest = useRef({ record, onSave });
   latest.current = { record, onSave };
 
   const pngOf = (s: Shown) => (s.png ??= client.png(s.mask));
   const save = (s: Shown) => {
-    if (s.saved) return;
+    const rec = latest.current.record;
+    if (s.saved || !rec) return;
     s.saved = true;
-    pngOf(s).then((b) => latest.current.onSave(s.recordId, b, s.params)).catch(() => {});
+    pngOf(s).then((b) => latest.current.onSave(rec.id, b, s.params)).catch(() => {});
   };
 
-  // Another picture: keep any unsaved outline of the last one, then start afresh.
-  const shownId = useRef(record?.id);
-  if (shownId.current !== record?.id) {
-    shownId.current = record?.id;
-    if (shown.current) save(shown.current);
-    shown.current = undefined;
-    if (mask) setMask(undefined);
-    if (lockMask) setLockMask(undefined);
-  }
-
-  // Remake when Line Darkness, Smoothness, the style or the picture type change.
-  const { darkness, smoothness, style, type } = params;
+  // Remake when Line Darkness, Smoothness or the style change.
+  const { darkness, smoothness, style } = params;
   useEffect(() => {
     if (!active || !record) return;
-    // The first outline of a picture that already has a sketch is only shown, not saved again.
-    const stored = !shown.current && !!record.sketch;
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
     let cancelled = false;
-    const p: SketchOptions = { darkness, smoothness, style, type };
+    const p = { darkness, smoothness, style };
     client.render(record.id, record.photo, p).then((m) => {
       if (cancelled || !m) return;
-      shown.current = { recordId: record.id, mask: m, params: p, saved: stored };
+      shown.current = { mask: m, params: p };
       setMask(m);
     }).catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [active, record?.id, darkness, smoothness, style, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, record?.id, darkness, smoothness, style]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save once the sliders rest, and on leaving the screen.
   useEffect(() => {
@@ -90,13 +82,13 @@ export function useLiveOutline({ record, active, params, locked, onSave }: {
     setLockMask(undefined);
     if (!locked || !active || !record) return;
     let cancelled = false;
-    client.render(record.id, record.photo, { darkness, smoothness, style, type, lock: true })
+    client.render(record.id, record.photo, { darkness, smoothness, style, lock: true })
       .then((m) => !cancelled && m && setLockMask(m))
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [locked, active, record?.id, darkness, smoothness, style, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [locked, active, record?.id, darkness, smoothness, style]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = useCallback(async (): Promise<Blob | undefined> => {
     const s = shown.current;
