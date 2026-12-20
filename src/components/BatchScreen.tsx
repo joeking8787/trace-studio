@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getPicture, putPicture, type PictureRecord } from '../lib/db';
 import { useBlobUrl } from '../lib/hooks';
 import { makeTexta, nextFrame } from '../lib/images';
+import { holdUpdates } from '../lib/sw-register';
 import { CheckIcon } from './Icons';
 
 type JobState = 'waiting' | 'working' | 'done' | 'stopped';
@@ -19,6 +20,8 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
 
   useEffect(() => {
     let alive = true;
+    // Don't reload for an app update in the middle of colouring pictures in.
+    const release = holdUpdates();
     (async () => {
       const recs = (await Promise.all(ids.map(getPicture))).filter(Boolean) as PictureRecord[];
       if (!alive) return;
@@ -37,9 +40,10 @@ export function BatchScreen({ ids, onSaved, onFinish }: {
       if (!alive) return;
       setJobs((j) => j.map((x) => (x.state === 'done' ? x : { ...x, state: 'stopped' })));
       setRunning(false);
-    })();
+    })().finally(release);
     return () => {
       alive = false;
+      release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

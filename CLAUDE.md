@@ -8,7 +8,12 @@ for what the app does and how it is put on the iPad.
 
 - **Works offline, always.** Everything runs on the device: no servers, no network calls,
   no online APIs, no fonts or scripts from a CDN. New assets must be precached
-  (`vite.config.ts` → `workbox.globPatterns`).
+  (`vite.config.ts` → `injectManifest.globPatterns`).
+- **Updates must never touch the user's things.** Pictures, drawings and settings live in
+  IndexedDB/localStorage only, never in Cache Storage. The service worker (`src/sw.ts`)
+  deletes only outdated `app-shell-*` caches (rule in `src/lib/sw-caches.ts`). Hold off the
+  update reload during work that mustn't be interrupted with `holdUpdates()`
+  (`src/lib/sw-register.ts`), as `BatchScreen` does.
 - **Kid-friendly.** Plain words a child or parent understands in the UI ("Colouring it in
   with textas…", not "Processing"). Big touch targets. Nothing that can lead out of the app.
 - **Texta Colour is the one picture transformation** (`src/lib/texta.ts`, run in a worker
@@ -65,5 +70,7 @@ them unless a decision is genuinely the user's to make.
 - `src/lib/restyle/`: worker engine, client with page fallback, image IO, filters.
 - `src/lib/db.ts` (IndexedDB), `trace.ts` (what's on the tracing screen), `export.ts`
   (Save Outline), `images.ts` (photo import, `makeTexta`).
+- `src/sw.ts` (service worker), `src/lib/sw-register.ts` (registration, update checks,
+  reload once), `src/lib/sw-caches.ts` (cache names, cleanup rule).
 - `src/data/stencils.ts` + `public/library/`: the built-in drawings.
 - `docs/plans/`, `docs/specs/`: plans and design specs, newest dated last.

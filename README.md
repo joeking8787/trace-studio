@@ -83,7 +83,11 @@ app on every push to `main`.
    `https://<your-username>.github.io/<repo-name>/`.
 
 Updates: push a change and the installed app picks it up the next time it is
-opened online. Offline, it keeps working with the version it has.
+opened or brought back to the front while online (it checks for a new version
+then, and when the connection comes back), and reloads itself once to run it.
+Offline, it keeps working with the version it has. Pictures, texta colourings and
+settings are kept in the iPad's storage (IndexedDB/localStorage), never in the
+app's code cache, so updates never touch them.
 
 Any static host also works (Netlify, Cloudflare Pages): run `npm run build`
 and upload the `dist` folder.
@@ -102,7 +106,10 @@ npm run preview   # serve the build (service worker on) at http://localhost:4173
 
 ## How it's built
 
-- React + TypeScript + Vite; `vite-plugin-pwa` precaches every file for offline use.
+- React + TypeScript + Vite; `vite-plugin-pwa` builds our own service worker
+  (`src/sw.ts`) that precaches every file for offline use. Pages are network-first,
+  code is stale-while-revalidate, and cleanup deletes only old `app-shell-*` caches.
+  `src/lib/sw-register.ts` registers it and handles update checks and the reload.
 - Fonts (Fraunces, Quicksand, Nunito, Caveat) are bundled, not loaded from Google.
 - `src/lib/texta.ts` restyles photos as texta colour drawings on the device, so it
   needs no server. `src/lib/restyle/` runs it in a worker (with the page as fallback)

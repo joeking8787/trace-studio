@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 
 // Fonts are bundled with the app (no Google Fonts request), so they work offline.
 import '@fontsource/caveat/latin-600.css';
@@ -16,9 +15,11 @@ import './styles.css';
 
 import App from './App';
 import { askPersistentStorage } from './lib/db';
+import { registerServiceWorker } from './lib/sw-register';
 
-// Caches the whole app for offline use and quietly picks up new versions.
-registerSW({ immediate: true });
+// Caches the whole app for offline use and picks up new versions when it is
+// reopened or comes back online (see sw-register.ts). Pictures are never in that cache.
+registerServiceWorker();
 askPersistentStorage();
 
 // Stop Safari zooming the page when pinching a drawing.
