@@ -29,6 +29,10 @@ export const LockIcon = (p: P) => (
 export const PencilIcon = (p: P) => (
   <Svg {...p}><path d="M4 20l4-1 11-11-3-3L5 16z" /></Svg>
 );
+/** A felt-tip marker (texta) with its cap off. */
+export const MarkerIcon = (p: P) => (
+  <Svg {...p}><path d="M14.5 4.5l5 5-8.5 8.5-5-5z" /><path d="M6 13l-2 5 2 2 5-2" /><path d="M17 2l5 5" /></Svg>
+);
 export const WaveIcon = (p: P) => (
   <Svg {...p}><path d="M3 14c3-6 6 6 9 0s6 6 9 0" /></Svg>
 );

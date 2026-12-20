@@ -13,6 +13,12 @@ const CHIP_COLOR: Record<string, string> = {
   People: 'c-lilac', Girls: 'c-lilac', Characters: 'c-peach', Animals: 'c-sage', Treats: 'c-mist',
 };
 
+const TAG = {
+  photo: { cls: 'pic', label: 'PICTURE' },
+  texta: { cls: 'tx', label: 'TEXTA' },
+  sketch: { cls: 'sk', label: 'SKETCH' },
+} as const;
+
 const tilt = (i: number) => TILTS[(i + Math.floor(i / 5)) % 5];
 
 function Tape({ i }: { i: number }) {
@@ -29,7 +35,10 @@ const FILTERS: GalleryFilter[] = ['All', 'Pictures', 'Sketches', ...CATEGORIES];
 /** One tile: a drawing from the app's library, or a picture or sketch added on this iPad. */
 type Item =
   | { key: string; kind: 'stencil'; s: Stencil }
-  | { key: string; kind: 'photo' | 'sketch'; rec: PictureRecord };
+  | { key: string; kind: 'photo' | 'sketch' | 'texta'; rec: PictureRecord };
+
+/** What can be deleted from a picture: all of it, or only something made from it. */
+export type PicturePart = 'photo' | 'sketch' | 'texta';
 
 const subjectOf = (it: Item): Subject => (it.kind === 'stencil'
   ? { kind: 'stencil', id: it.s.id } : { kind: it.kind, recordId: it.rec.id });
@@ -42,7 +51,7 @@ interface Props {
   current: Subject | undefined;
   onPick: (s: Subject) => void;
   onAddPhotos: () => void;
-  onDelete: (items: { id: string; part: 'photo' | 'sketch' }[]) => void;
+  onDelete: (items: { id: string; part: PicturePart }[]) => void;
   /** Turns these pictures into black sketches (auto-traced to smooth vector lines). */
   onBlackSketch: (ids: string[]) => void;
 }
@@ -59,6 +68,7 @@ export function GalleryScreen(p: Props) {
     if (mine) {
       for (const rec of pictures) {
         if (filter !== 'Sketches') out.push({ key: `${rec.id}:photo`, kind: 'photo', rec });
+        if (filter !== 'Pictures' && rec.texta) out.push({ key: `${rec.id}:texta`, kind: 'texta', rec });
         if (filter !== 'Pictures' && rec.sketch) out.push({ key: `${rec.id}:sketch`, kind: 'sketch', rec });
       }
     }
@@ -86,10 +96,10 @@ export function GalleryScreen(p: Props) {
   const del = () => {
     if (!chosen.length) return;
     const msg = chosen.some((c) => c.kind === 'photo')
-      ? `Delete ${chosen.length} item${chosen.length > 1 ? 's' : ''}? Deleting a picture also deletes its sketch.`
-      : `Delete ${chosen.length} sketch${chosen.length > 1 ? 'es' : ''}?`;
+      ? `Delete ${chosen.length} item${chosen.length > 1 ? 's' : ''}? Deleting a picture also deletes what was made from it.`
+      : `Delete ${chosen.length} drawing${chosen.length > 1 ? 's' : ''}?`;
     if (!window.confirm(msg)) return;
-    p.onDelete(chosen.map((c) => ({ id: c.rec.id, part: c.kind as 'photo' | 'sketch' })));
+    p.onDelete(chosen.map((c) => ({ id: c.rec.id, part: c.kind })));
     stopSelecting();
   };
 
@@ -164,9 +174,9 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
   item: Item; i: number; picked: boolean; selecting: boolean; selected: boolean; onClick: () => void;
 }) {
   const rec = item.kind === 'stencil' ? undefined : item.rec;
-  const url = useBlobUrl(item.kind === 'photo' ? rec?.photo : rec?.sketch);
+  const url = useBlobUrl(item.kind === 'photo' ? rec?.photo : item.kind === 'texta' ? rec?.texta : rec?.sketch);
   const name = item.kind === 'stencil' ? item.s.name : item.rec.name;
-  const what = item.kind === 'stencil' ? '' : item.kind === 'photo' ? ' picture' : ' sketch';
+  const what = item.kind === 'stencil' ? '' : item.kind === 'photo' ? ' picture' : item.kind === 'texta' ? ' texta colouring' : ' sketch';
   const locked = selecting && item.kind === 'stencil';
   return (
     <button className={`tile${picked ? ' picked' : ''}${selected ? ' selected' : ''}`}
@@ -179,10 +189,8 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
         <StencilArt s={item.s} label={false} size={item.s.src ? 118 : 96} />
       ) : (
         <>
-          <span className={`tile-tag ${item.kind === 'photo' ? 'pic' : 'sk'}`} style={{ zIndex: 1 }}>
-            {item.kind === 'photo' ? 'PICTURE' : 'SKETCH'}
-          </span>
-          <div className={item.kind === 'photo' ? 'tile-photo' : 'tile-sketch'}>{url && <img src={url} alt="" />}</div>
+          <span className={`tile-tag ${TAG[item.kind].cls}`} style={{ zIndex: 1 }}>{TAG[item.kind].label}</span>
+          <div className={item.kind === 'sketch' ? 'tile-sketch' : 'tile-photo'}>{url && <img src={url} alt="" />}</div>
         </>
       )}
       <span className="tile-name">{name}</span>

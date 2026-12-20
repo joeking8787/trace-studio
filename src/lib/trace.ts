@@ -5,7 +5,8 @@ import type { SketchOptions } from './sketch';
 export type Subject =
   | { kind: 'stencil'; id: string }
   | { kind: 'sketch'; recordId: string }
-  | { kind: 'photo'; recordId: string };
+  | { kind: 'photo'; recordId: string }
+  | { kind: 'texta'; recordId: string };
 
 export interface Placement {
   /** Offset of the centre from the middle of the screen, in px. */
@@ -29,7 +30,9 @@ export const HOME: Placement = { x: 0, y: 0, scale: 1, rotate: 0, flip: false };
 
 /** `saved` is the picture's stored sketch settings, so its sliders match its sketch. */
 export function newTrace(subject: Subject, saved?: SketchOptions): TraceState {
-  return { subject, place: { ...HOME }, darkness: saved?.darkness ?? 72, smoothness: saved?.smoothness ?? 45, fade: 30 };
+  // A texta colouring is shown bright (its colours are the point); a photo starts a little faded.
+  return { subject, place: { ...HOME }, darkness: saved?.darkness ?? 72, smoothness: saved?.smoothness ?? 45,
+    fade: subject.kind === 'texta' ? 0 : 30 };
 }
 
 export function sameSubject(a: Subject | undefined, b: Subject | undefined) {

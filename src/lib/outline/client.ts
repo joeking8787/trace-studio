@@ -6,6 +6,7 @@
 import { channelOf, createEngine, handleRequest, type Engine, type EngineIO, type Request, type Response } from './engine';
 import { domIO } from './io';
 import type { Mask, RenderParams } from './pipeline';
+import type { TextaOptions } from '../texta';
 
 export interface OutlineClient {
   /** The outline mask, or null if a newer render of the same picture replaced this one. */
@@ -14,6 +15,8 @@ export interface OutlineClient {
   png(mask: Mask): Promise<Blob>;
   /** SVG document of a mask: smooth black paths on transparent, crisp at any size. */
   svg(mask: Mask): Promise<string>;
+  /** The picture restyled in texta (felt-tip marker) colours, as a JPEG. */
+  texta(photo: Blob, opts: TextaOptions): Promise<Blob>;
 }
 
 export interface WorkerLike {
@@ -96,6 +99,11 @@ export function createOutlineClient(opts: { makeWorker?: () => WorkerLike; local
     async svg(mask) {
       const res = await ask({ type: 'svg', id: nextId++, mask });
       if (res.type === 'svg') return res.svg;
+      throw new Error(res.type === 'error' ? res.message : 'Unexpected reply');
+    },
+    async texta(photo, opts) {
+      const res = await ask({ type: 'texta', id: nextId++, photo, opts });
+      if (res.type === 'texta') return res.blob;
       throw new Error(res.type === 'error' ? res.message : 'Unexpected reply');
     },
   };

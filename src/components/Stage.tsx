@@ -11,7 +11,7 @@ import {
   clampScale, darknessWord, fadeWord, HOME, scaleToSize, sizeToScale, sizeWord, smoothWord, stencilStroke,
   type Placement, type TraceState,
 } from '../lib/trace';
-import { FadeIcon, FlipIcon, LockIcon, PencilIcon, ResetIcon, SizeIcon, Sun, WaveIcon } from './Icons';
+import { FadeIcon, FlipIcon, LockIcon, MarkerIcon, PencilIcon, ResetIcon, SizeIcon, Sun, WaveIcon } from './Icons';
 import { StencilArt } from './StencilArt';
 
 interface Props {
@@ -26,14 +26,18 @@ interface Props {
   onShownSketch: (current: () => Promise<ShownSketch | undefined>) => void;
   /** Transform to black sketch: trace this picture as black line art. */
   onBlackSketch: (recordId: string) => void;
+  /** Restyle this picture in texta (felt-tip marker) colours. */
+  onTexta: (recordId: string) => void;
 }
 
 const HINT_KEY = 'trace.hinted';
 
-export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onShownSketch, onBlackSketch }: Props) {
+export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onShownSketch, onBlackSketch, onTexta }: Props) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { w, h } = useElementSize(el);
   const kind = trace.subject.kind;
+  /** A full-colour picture shown as it is: the photo itself, or its texta colouring. */
+  const picture = kind === 'photo' || kind === 'texta';
   const stencil = trace.subject.kind === 'stencil' ? stencilById(trace.subject.id) : undefined;
 
   // ----- live outline: remade when Line Darkness, Smoothness or the picture type change -----
@@ -48,7 +52,8 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
   useEffect(() => onShownSketch(live.current), [live.current, onShownSketch]);
 
   // A photo, or a sketch's stored PNG until the live outline takes over.
-  const url = useBlobUrl(kind === 'photo' ? record?.photo : live.mask ? undefined : record?.sketch);
+  const url = useBlobUrl(kind === 'photo' ? record?.photo : kind === 'texta' ? record?.texta
+    : live.mask ? undefined : record?.sketch);
   // Crisp vector lines: the settled live outline, or else the stored SVG.
   const svgText = kind !== 'sketch' ? undefined : live.mask ? live.svg : record?.sketchSvg;
   const svgBlob = useMemo(() => (svgText ? new Blob([svgText], { type: 'image/svg+xml' }) : undefined), [svgText]);
@@ -147,7 +152,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
     <div className="stage" ref={setEl} {...gestures} aria-label="Tracing area: drag to move, pinch to resize, twist to turn">
       {ready && (
         <>
-          {kind !== 'photo' && !locked && (
+          {!picture && !locked && (
             <div aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', width: ring, height: ring,
               transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, pointerEvents: 'none' }}>
               <div className="ring" style={{ inset: 0, left: 0, top: 0, width: '100%', height: '100%' }} />
@@ -163,7 +168,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
           <div className="subject" style={{ width: bw, height: bh,
             transform: `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${rotate}deg)` }}>
             <div style={{ width: '100%', height: '100%', transform: flip ? 'scaleX(-1)' : undefined,
-              opacity: kind === 'photo' ? 1 - trace.fade * 0.0093 : 1 }}>
+              opacity: picture ? 1 - trace.fade * 0.0093 : 1 }}>
               {stencil ? (
                 <StencilArt s={stencil} size="100%" stroke={stencilStroke(trace.darkness, locked)} />
               ) : svgUrl ? (
@@ -171,17 +176,20 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
               ) : live.mask ? (
                 <MaskCanvas mask={live.mask} label={`${record?.name} outline`} />
               ) : url ? (
-                <img src={url} alt={kind === 'photo' ? `${record?.name}, shown as it is` : `${record?.name} outline`} />
+                <img src={url} alt={kind === 'photo' ? `${record?.name}, shown as it is`
+                  : kind === 'texta' ? `${record?.name} in texta colours` : `${record?.name} outline`} />
               ) : null}
             </div>
-            {kind === 'photo' && !locked && (
+            {picture && !locked && (
               <>
                 <div className="frame-box" aria-hidden="true" />
                 {[[-18, -18], [null, -18], [-18, null], [null, null]].map(([l, t], i) => (
                   <span key={i} className="frame-dot" aria-hidden="true"
                     style={{ left: l ?? undefined, right: l === null ? -18 : undefined, top: t ?? undefined, bottom: t === null ? -18 : undefined }} />
                 ))}
-                <span className="pill-note" style={{ left: 0, bottom: 10, transform: 'none' }}>Original picture · not changed</span>
+                <span className="pill-note" style={{ left: 0, bottom: 10, transform: 'none' }}>
+                  {kind === 'texta' ? 'Texta colours · made from the photo' : 'Original picture · not changed'}
+                </span>
               </>
             )}
           </div>
@@ -194,7 +202,8 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
       )}
 
       <Controls trace={trace} onChange={onChange} hidden={locked} onReset={reset}
-        type={shownType} onType={setType} onBlackSketch={record ? () => onBlackSketch(record.id) : undefined} />
+        type={shownType} onType={setType} onBlackSketch={record ? () => onBlackSketch(record.id) : undefined}
+        onTexta={record && kind === 'photo' ? () => onTexta(record.id) : undefined} />
       {locked && <LockLayer onUnlock={onUnlock} />}
     </div>
   );
@@ -253,18 +262,21 @@ const TYPES: { type: PictureType; label: string }[] = [
   { type: 'photo', label: 'Photo' },
 ];
 
-function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketch }: {
+function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketch, onTexta }: {
   trace: TraceState; onChange: (t: TraceState) => void; hidden: boolean; onReset: () => void;
   /** The picture type the outline is made for (guessed until picked). */
   type?: PictureType; onType: (t: PictureType) => void;
   /** Shown for a picture: turns it into a black sketch. */
   onBlackSketch?: () => void;
+  /** Shown for a photo: restyles it in texta colours. */
+  onTexta?: () => void;
 }) {
   const kind = trace.subject.kind;
+  const picture = kind === 'photo' || kind === 'texta';
   const set = (patch: Partial<TraceState>) => onChange({ ...trace, ...patch });
   return (
     <div className={`controls${hidden ? ' hidden' : ''}`} onPointerDown={(e) => e.stopPropagation()} aria-hidden={hidden || undefined}>
-      {kind === 'photo' ? (
+      {picture ? (
         <>
           <Slider id="fade" label="Picture Fade" icon={<FadeIcon size={24} color="#9C4A5A" />} word={fadeWord(trace.fade)}
             wordColor="#8E3E4C" color="#D9A0A8" value={trace.fade} onChange={(fade) => set({ fade })} />
@@ -295,7 +307,13 @@ function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketc
           )}
         </>
       )}
-      {kind === 'photo' && onBlackSketch && (
+      {picture && onTexta && (
+        <button className="square square--rose" onClick={onTexta} tabIndex={hidden ? -1 : 0}
+          title="Colour this picture in with bright textas and black outlines">
+          <MarkerIcon size={28} />Texta Colour
+        </button>
+      )}
+      {picture && onBlackSketch && (
         <button className="square square--sage" onClick={onBlackSketch} tabIndex={hidden ? -1 : 0}
           title="Trace this picture into black lines">
           <PencilIcon size={28} />Black Sketch

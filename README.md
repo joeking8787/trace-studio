@@ -27,7 +27,7 @@ of not being used.
 ## What works offline
 
 Everything except **Search Online**: the Gallery, Take Toy Photo,
-Add Photos (from Photos or Files), Black Sketch, Lock Screen,
+Add Photos (from Photos or Files), Texta Colour, Black Sketch, Lock Screen,
 and Save Outline (Save Image, Copy, Print).
 
 All pictures are stored on the iPad itself (IndexedDB). Nothing is uploaded.
@@ -46,6 +46,19 @@ the iPad. Use it in two places:
 - On the tracing screen, while a picture is shown: tap **Black Sketch**.
 
 The sketch is kept next to its picture; the picture itself is never changed.
+
+## Texta Colour
+
+**Take Toy Photo** turns the photo into a *texta colour* drawing: as if it had been coloured
+in with felt-tip markers on white paper. It keeps the photo's detail (wood grain, fur) as drawn
+lines, makes the colours bright and flat like marker ink, adds marker strokes that follow the
+shapes, and draws bold black outlines around the main shapes (not around texture). A black
+sketch of the same photo is made too, for tracing lines only.
+
+Any picture can be coloured this way: open it on the tracing screen and tap **Texta Colour**.
+It is all made on the iPad (`src/lib/texta.ts`, in the outline worker), in a second or two, and
+kept next to the picture; the picture itself is never changed. Texta colourings show in the
+Gallery with a **TEXTA** tag (under **Sketches** too) and save with **Save Outline** as PNG.
 
 ## Library drawings
 
