@@ -65,6 +65,11 @@ export const offscreenIO: EngineIO = {
     c.getContext('2d')!.putImageData(inkImage(m), 0, 0);
     return c.convertToBlob({ type: 'image/png' });
   },
+  async encodeColour(px) {
+    const c = new OffscreenCanvas(px.width, px.height);
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px.data), px.width, px.height), 0, 0);
+    return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  },
 };
 
 /** For the page itself, when a worker can't be used. */
@@ -80,5 +85,12 @@ export const domIO: EngineIO = {
     c.height = m.height;
     c.getContext('2d')!.putImageData(inkImage(m), 0, 0);
     return canvasToBlob(c);
+  },
+  async encodeColour(px) {
+    const c = document.createElement('canvas');
+    c.width = px.width;
+    c.height = px.height;
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px.data), px.width, px.height), 0, 0);
+    return canvasToBlob(c, 'image/jpeg', 0.92);
   },
 };

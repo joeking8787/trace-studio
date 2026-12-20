@@ -16,6 +16,8 @@ export interface PictureRecord {
   sketch?: Blob;
   /** The same art as smooth vector paths (SVG), crisp at any size. Older records have none. */
   sketchSvg?: string;
+  /** The picture restyled as a texta (felt-tip marker) colour drawing (JPEG), if any. */
+  texta?: Blob;
   /** The settings `sketch` was made with, so the sliders can show them again. */
   sketchParams?: SketchOptions;
   /** Where an online picture came from, for credit. */

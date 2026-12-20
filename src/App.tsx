@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddPhotosDialog } from './components/AddPhotosDialog';
 import { BatchScreen } from './components/BatchScreen';
-import { GalleryScreen, type GalleryFilter } from './components/GalleryScreen';
+import { GalleryScreen, type GalleryFilter, type PicturePart } from './components/GalleryScreen';
 import { SavePopover } from './components/SavePopover';
 import { SearchDialog } from './components/SearchDialog';
 import { downloadPicture, type WebPicture } from './lib/search';
 import { Stage } from './components/Stage';
 import { Toolbar, type ToolId } from './components/Toolbar';
 import { stencilById } from './data/stencils';
-import { deletePicture, listPictures, newId, nextName, putPicture, type PictureRecord } from './lib/db';
+import { deletePicture, getPicture, listPictures, newId, nextName, putPicture, type PictureRecord } from './lib/db';
 import { renderOutline, type ShownSketch } from './lib/export';
-import { makeSketch, normalizePhoto } from './lib/images';
+import { makeSketch, makeTexta, normalizePhoto } from './lib/images';
 import { DEFAULT_SKETCH, type SketchOptions } from './lib/sketch';
 import { loadTrace, newTrace, sameSubject, storeTrace, type Subject, type TraceState } from './lib/trace';
 
@@ -56,7 +56,8 @@ export default function App() {
   useEffect(() => {
     if (!loaded || !trace) return;
     const s = trace.subject;
-    const gone = s.kind === 'stencil' ? !stencilById(s.id) : !record || (s.kind === 'sketch' && !record.sketch);
+    const gone = s.kind === 'stencil' ? !stencilById(s.id)
+      : !record || (s.kind === 'sketch' && !record.sketch) || (s.kind === 'texta' && !record.texta);
     if (gone) {
       setTrace(null);
       setLocked(false);
@@ -113,6 +114,20 @@ export default function App() {
     });
   };
 
+  /** The picture on the Stage in texta colours: made now if it has none yet, then shown. */
+  const textaShown = (recordId: string) => {
+    const rec = pictures.find((p) => p.id === recordId);
+    if (!rec) return;
+    run('Colouring it in with textas…', async () => {
+      if (!rec.texta) {
+        await putPicture({ ...rec, texta: await makeTexta(rec.photo) });
+        await refresh();
+      }
+      setTrace(newTrace({ kind: 'texta', recordId }));
+      setView('stage');
+    });
+  };
+
   const onTool = (t: ToolId) => {
     if (t === 'gallery') {
       setDialog(null);
@@ -132,16 +147,19 @@ export default function App() {
 
   const onToyPhoto = (file: File | undefined) => {
     if (!file) return;
-    run('Turning it into a stencil…', async () => {
+    // The toy photo becomes a texta-colour drawing (bright marker colours, black outlines),
+    // and a black sketch is made too, for tracing lines only.
+    run('Colouring it in with textas…', async () => {
       const photo = await normalizePhoto(file);
       const id = newId();
+      const texta = await makeTexta(photo);
       const { sketch, sketchSvg } = await makeSketch(photo, DEFAULT_SKETCH, id);
       const rec: PictureRecord = {
-        id, name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, sketch, sketchSvg, sketchParams: DEFAULT_SKETCH,
+        id, name: nextName('Toy Photo'), createdAt: Date.now(), source: 'toy', photo, texta, sketch, sketchSvg, sketchParams: DEFAULT_SKETCH,
       };
       await putPicture(rec);
       await refresh();
-      setTrace(newTrace({ kind: 'sketch', recordId: rec.id }));
+      setTrace(newTrace({ kind: 'texta', recordId: rec.id }));
       setDialog(null);
       setView('stage');
     });
@@ -194,13 +212,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dialog === 'save']);
 
-  const onDelete = (items: { id: string; part: 'photo' | 'sketch' }[]) => {
+  const onDelete = (items: { id: string; part: PicturePart }[]) => {
     run('Deleting…', async () => {
       for (const it of items) {
         if (it.part === 'photo') await deletePicture(it.id);
         else {
           const rec = pictures.find((p) => p.id === it.id);
-          if (rec && !items.some((x) => x.id === it.id && x.part === 'photo')) await putPicture({ ...rec, sketch: undefined, sketchSvg: undefined, sketchParams: undefined });
+          if (!rec || items.some((x) => x.id === it.id && x.part === 'photo')) continue;
+          // Several parts of one picture may go at once: start from what is stored now.
+          const cur = (await getPicture(it.id)) ?? rec;
+          await putPicture(it.part === 'texta' ? { ...cur, texta: undefined }
+            : { ...cur, sketch: undefined, sketchSvg: undefined, sketchParams: undefined });
         }
       }
       await refresh();
@@ -230,7 +252,7 @@ export default function App() {
       {view === 'stage' && trace && (
         <Stage key={JSON.stringify(trace.subject)} trace={trace} onChange={setTrace} record={record}
           locked={locked} onUnlock={() => setLocked(false)} onSketch={onSketch} onShownSketch={onShownSketch}
-          onBlackSketch={blackSketchShown} />
+          onBlackSketch={blackSketchShown} onTexta={textaShown} />
       )}
       {view === 'gallery' && (
         <GalleryScreen filter={filter} onFilter={changeFilter} pictures={pictures} newCount={newCount} current={trace?.subject}

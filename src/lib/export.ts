@@ -72,12 +72,15 @@ export async function renderOutline(t: TraceState, rec: PictureRecord | undefine
     const isSketch = t.subject.kind === 'sketch';
     // A sketch: the vector lines drawn large when there are any, else the stored PNG.
     svg = isSketch ? (shown ? shown.svg : rec?.sketchSvg) : undefined;
-    const blob = svg ? new Blob([svg], { type: 'image/svg+xml' }) : isSketch ? shown?.png ?? rec?.sketch : rec?.photo;
+    const isTexta = t.subject.kind === 'texta';
+    const blob = svg ? new Blob([svg], { type: 'image/svg+xml' })
+      : isSketch ? shown?.png ?? rec?.sketch : isTexta ? rec?.texta : rec?.photo;
     if (!rec || !blob) throw new Error('Missing picture');
     const img = await loadImage(blob);
     ({ w: srcW, h: srcH } = svg ? exportSize(img.width, img.height) : { w: img.width, h: img.height });
-    title = isSketch ? `${rec.name} Outline` : rec.name;
+    title = isSketch ? `${rec.name} Outline` : isTexta ? `${rec.name} Texta` : rec.name;
     if (t.subject.kind === 'photo') detail = 'PNG image · Picture as it is';
+    if (isTexta) detail = 'PNG image · Texta colours';
     paint = (ctx) => ctx.drawImage(img, 0, 0, srcW, srcH);
   }
 

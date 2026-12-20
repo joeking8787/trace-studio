@@ -176,6 +176,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 .tile-tag.pic { background: var(--mist); color: var(--mist-ink); }
 .tile-tag.sk { background: var(--oat); color: var(--ink-soft); }
+.tile-tag.tx { background: #f4dfe2; color: var(--rose-ink); }
 .tile-photo { width: 100%; height: 118px; border-radius: 10px; overflow: hidden; background: var(--oat); }
 .tile-photo img, .tile-sketch img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile-sketch { width: 100%; height: 118px; display: flex; align-items: center; justify-content: center; }
@@ -246,6 +247,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .square--mist { background: var(--mist); color: var(--mist-ink); }
 .square--sage { background: var(--sage-mid); color: var(--sage-deep); }
 .square--peach { background: var(--peach); color: var(--peach-ink); }
+.square--rose { background: #f4dfe2; color: var(--rose-ink); }
 
 /* ---------- lock mode ---------- */
 .unlock { position: absolute; z-index: 30; top: calc(20px + env(safe-area-inset-top)); left: calc(20px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 10px; }

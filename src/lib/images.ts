@@ -2,6 +2,7 @@ import { canvasToBlob, loadImage } from './dom';
 import { outlineClient } from './outline/client';
 import { domCanvas, drawScaled, fitSize } from './outline/io';
 import type { SketchOptions } from './sketch';
+import { DEFAULT_TEXTA, type TextaOptions } from './texta';
 
 export { canvasToBlob, loadImage };
 
@@ -41,6 +42,14 @@ export async function makeSketch(photo: Blob, opts: SketchOptions, key = `once-$
   if (!mask) throw new Error('This sketch was replaced by a newer one');
   const [sketch, sketchSvg] = await Promise.all([client.png(mask), client.svg(mask)]);
   return { sketch, sketchSvg };
+}
+
+/**
+ * Restyles a photo as a texta (felt-tip marker) drawing: bright marker colours, strokes and
+ * bold black outlines, as a JPEG. Made on the iPad (in the outline worker when it can).
+ */
+export function makeTexta(photo: Blob, opts: TextaOptions = DEFAULT_TEXTA): Promise<Blob> {
+  return outlineClient().texta(photo, opts);
 }
 
 /** Yields to the browser so the screen can update between heavy steps. */
