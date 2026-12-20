@@ -7,14 +7,14 @@
  *      blur, brighter and more saturated, near-white becomes bare paper
  *   3. marker strokes: streaks that run along the shapes (line integral convolution of noise
  *      along the edge direction), stronger in darker shades, like layered marker passes
- *   4. bold black ink outlines on top (the Black Sketch lines of the same photo)
+ *   4. bold black ink outlines on the main shapes, never on texture such as wood grain
  *
  * Pure code (no DOM), so it runs in the outline worker or on the page, and in tests.
  */
-import type { Bytes, Pixels } from './sketch';
-import { boxMean, gradient, guidedFilter, hysteresis, nonMaxSuppress } from './outline/filters';
-import { dropSmall, maxFilter, stroke } from './outline/morph';
-import { toLab } from './outline/quantize';
+import type { Bytes, Pixels } from './pixels';
+import { boxMean, gradient, guidedFilter, hysteresis, nonMaxSuppress } from './restyle/filters';
+import { dropSmall, maxFilter, stroke } from './restyle/morph';
+import { toLab } from './restyle/colour';
 
 export interface TextaOptions {
   /** 0–100: how many lines the black ink outline keeps. */

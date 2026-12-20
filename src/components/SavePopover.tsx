@@ -5,8 +5,7 @@ import { CloseIcon, CopyIcon, PrintIcon, SaveIcon } from './Icons';
 
 /**
  * "Save Outline": Save Image opens the iPad share sheet, where Save Image
- * puts it in Photos (AirDrop, Messages and Mail are there too). Sketches with vector lines
- * can also be saved as SVG, which prints sharp at any size.
+ * puts it in Photos (AirDrop, Messages and Mail are there too).
  */
 export function SavePopover({ anchor, make, onClose, onPrint }: {
   anchor: DOMRect | null;
@@ -85,9 +84,6 @@ export function SavePopover({ anchor, make, onClose, onPrint }: {
         <div style={{ height: 1, background: '#EEECF3' }} />
         <div className="action-list">
           <button onClick={() => save(outline?.file)} disabled={!outline}>Save Image<SaveIcon size={24} /></button>
-          {outline?.svgFile && (
-            <button onClick={() => save(outline.svgFile)}>Save as SVG<SaveIcon size={22} color="#6B6680" /></button>
-          )}
           <button onClick={copy} disabled={!outline}>Copy<CopyIcon size={22} color="#6B6680" /></button>
           <button onClick={() => url && onPrint(url)} disabled={!outline}>Print<PrintIcon size={22} color="#6B6680" /></button>
         </div>

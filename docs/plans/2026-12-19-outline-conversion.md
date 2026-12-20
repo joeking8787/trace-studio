@@ -1,5 +1,7 @@
 # Plan: Better outline conversion
 
+> **Superseded (2026-12-20):** Black Sketch and the outline pipeline described here were removed. Texta Colour is now how pictures are turned into something to trace; see [`docs/specs/2026-12-20-texta-default-design.md`](../specs/2026-12-20-texta-default-design.md).
+
 Spec: [`docs/specs/2026-12-19-outline-conversion-design.md`](../specs/2026-12-19-outline-conversion-design.md)
 
 **Approach:** measure first, then make it fast without changing how it looks (Phase 1), then improve quality route by route behind the new architecture (Phase 2), then add vector output (Phase 3). Every task follows TDD: write the failing test, implement, then `npm test && npm run build` green and commit. Each phase can ship on its own.

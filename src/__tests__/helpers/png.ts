@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
-import type { Pixels } from '../../lib/sketch';
+import type { Pixels } from '../../lib/pixels';
 
 // Tests run from the project folder (jsdom gives import.meta.url an http address).
 const DIR = join(process.cwd(), 'src/__tests__/fixtures');

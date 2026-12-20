@@ -1,5 +1,4 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { SketchOptions } from './sketch';
 
 /**
  * Everything Evelyn adds is kept in IndexedDB on the iPad itself.
@@ -9,17 +8,12 @@ export interface PictureRecord {
   id: string;
   name: string;
   createdAt: number;
+  /** 'online' is for pictures saved by the old Search Online, still kept on some iPads. */
   source: 'toy' | 'photos' | 'online';
   /** The picture exactly as it was added (JPEG). */
   photo: Blob;
-  /** Black-line art made from it (transparent PNG), if any. */
-  sketch?: Blob;
-  /** The same art as smooth vector paths (SVG), crisp at any size. Older records have none. */
-  sketchSvg?: string;
   /** The picture restyled as a texta (felt-tip marker) colour drawing (JPEG), if any. */
   texta?: Blob;
-  /** The settings `sketch` was made with, so the sliders can show them again. */
-  sketchParams?: SketchOptions;
   /** Where an online picture came from, for credit. */
   credit?: string;
 }

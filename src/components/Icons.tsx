@@ -33,9 +33,6 @@ export const PencilIcon = (p: P) => (
 export const MarkerIcon = (p: P) => (
   <Svg {...p}><path d="M14.5 4.5l5 5-8.5 8.5-5-5z" /><path d="M6 13l-2 5 2 2 5-2" /><path d="M17 2l5 5" /></Svg>
 );
-export const WaveIcon = (p: P) => (
-  <Svg {...p}><path d="M3 14c3-6 6 6 9 0s6 6 9 0" /></Svg>
-);
 export const FlipIcon = (p: P) => (
   <Svg {...p}><path d="M12 3v18M9 7L3 17h6zM15 7l6 10h-6z" /></Svg>
 );
@@ -57,29 +54,14 @@ export const CheckIcon = (p: P) => (
 export const CloseIcon = (p: P) => (
   <Svg strokeWidth={3} {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>
 );
-export const GlobeIcon = (p: P) => (
-  <Svg strokeWidth={2.2} {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></Svg>
-);
-export const SearchIcon = (p: P) => (
-  <Svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></Svg>
-);
 export const CopyIcon = (p: P) => (
   <Svg strokeWidth={2.2} {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></Svg>
 );
 export const PrintIcon = (p: P) => (
   <Svg strokeWidth={2.2} {...p}><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z" /></Svg>
 );
-export const ShareIcon = (p: P) => (
-  <Svg strokeWidth={2.2} {...p}><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 11v9h14v-9" /></Svg>
-);
-export const MagicIcon = (p: P) => (
-  <Svg strokeWidth={2.2} {...p}><path d="M4 20l4-1 10-10-3-3L5 16z" /><path d="M17 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" /></Svg>
-);
 export const TrashIcon = (p: P) => (
   <Svg strokeWidth={2.2} {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></Svg>
-);
-export const WifiOffIcon = (p: P) => (
-  <Svg strokeWidth={2.2} {...p}><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.4-1.7M2 9.5a15 15 0 0 1 5-3M22 9.5A15 15 0 0 0 11 5.1" /><circle cx="12" cy="20" r="1" fill="currentColor" /></Svg>
 );
 
 export const Heart = ({ size = 18, fill = '#FFFFFF', stroke }: { size?: number; fill?: string; stroke?: string }) => (

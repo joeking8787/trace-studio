@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GlobeIcon, MagicIcon, PhotoIcon, PlusIcon } from './Icons';
+import { MarkerIcon, PhotoIcon, PlusIcon } from './Icons';
 
 interface Pick {
   file: File;
@@ -7,21 +7,17 @@ interface Pick {
   on: boolean;
 }
 
-const SKETCH_PREF = 'trace.alsoSketch';
+const TEXTA_PREF = 'trace.alsoTexta';
 
-export function SourceTabs({ current, onPhotos, onFiles, onSearch }: {
-  current: 'photos' | 'files' | 'search';
+export function SourceTabs({ current, onPhotos, onFiles }: {
+  current: 'photos' | 'files';
   onPhotos: () => void;
   onFiles: () => void;
-  onSearch: () => void;
 }) {
   return (
     <div role="tablist" aria-label="Where from" className="tabs">
       <button role="tab" className="tab" aria-selected={current === 'photos'} onClick={onPhotos} style={{ height: 42, fontSize: 16 }}>Photos</button>
       <button role="tab" className="tab" aria-selected={current === 'files'} onClick={onFiles} style={{ height: 42, fontSize: 16 }}>Files</button>
-      <button role="tab" className="tab" aria-selected={current === 'search'} onClick={onSearch} style={{ height: 42, fontSize: 16, gap: 6 }}>
-        <GlobeIcon size={18} />Search Online
-      </button>
     </div>
   );
 }
@@ -30,14 +26,13 @@ export function SourceTabs({ current, onPhotos, onFiles, onSearch }: {
  * Pick lots of photos at once. The iPad's own picker opens (Photo Library,
  * Take Photo or Choose File); the picks come back here to review.
  */
-export function AddPhotosDialog({ onClose, onAdd, onSearch }: {
+export function AddPhotosDialog({ onClose, onAdd }: {
   onClose: () => void;
-  onAdd: (files: File[], alsoSketch: boolean) => void;
-  onSearch: () => void;
+  onAdd: (files: File[], alsoTexta: boolean) => void;
 }) {
   const [picks, setPicks] = useState<Pick[]>([]);
   const [source, setSource] = useState<'photos' | 'files'>('photos');
-  const [alsoSketch, setAlsoSketch] = useState(() => localStorage.getItem(SKETCH_PREF) !== '0');
+  const [alsoTexta, setAlsoTexta] = useState(() => localStorage.getItem(TEXTA_PREF) !== '0');
   const photosInput = useRef<HTMLInputElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
 
@@ -52,9 +47,9 @@ export function AddPhotosDialog({ onClose, onAdd, onSearch }: {
 
   const chosen = picks.filter((p) => p.on);
   const order = new Map(chosen.map((p, i) => [p, i + 1]));
-  const toggleSketch = () => {
-    localStorage.setItem(SKETCH_PREF, alsoSketch ? '0' : '1');
-    setAlsoSketch(!alsoSketch);
+  const toggleTexta = () => {
+    localStorage.setItem(TEXTA_PREF, alsoTexta ? '0' : '1');
+    setAlsoTexta(!alsoTexta);
   };
   const open = (which: 'photos' | 'files') => {
     setSource(which);
@@ -72,12 +67,12 @@ export function AddPhotosDialog({ onClose, onAdd, onSearch }: {
             <p className="dialog-sub">{chosen.length} picked</p>
           </div>
           <button className="btn btn--rose btn--big" style={{ justifySelf: 'end' }} disabled={!chosen.length}
-            onClick={() => onAdd(chosen.map((p) => p.file), alsoSketch)}>
+            onClick={() => onAdd(chosen.map((p) => p.file), alsoTexta)}>
             Add {chosen.length || ''} Photo{chosen.length === 1 ? '' : 's'}
           </button>
         </div>
         <div className="dialog-row">
-          <SourceTabs current={source} onPhotos={() => open('photos')} onFiles={() => open('files')} onSearch={onSearch} />
+          <SourceTabs current={source} onPhotos={() => open('photos')} onFiles={() => open('files')} />
           {picks.length > 0 && (
             <div style={{ display: 'flex', gap: 6 }}>
               <button className="btn btn--ghost" onClick={() => open(source)}><PlusIcon size={18} />More</button>
@@ -109,13 +104,13 @@ export function AddPhotosDialog({ onClose, onAdd, onSearch }: {
 
         <div className="option-card">
           <div style={{ flex: 'none', width: 46, height: 46, borderRadius: '50%', background: '#EBD5D6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <MagicIcon size={26} color="#7D3442" />
+            <MarkerIcon size={26} color="#7D3442" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ font: '700 18px var(--f-round)' }}>Also turn them into sketches</p>
-            <p style={{ marginTop: 2, fontSize: 15, color: 'var(--ink-soft)' }}>Pictures are always kept just as they are. Switch this on to get black and white line drawings too.</p>
+            <p style={{ font: '700 18px var(--f-round)' }}>Also colour them in with textas</p>
+            <p style={{ marginTop: 2, fontSize: 15, color: 'var(--ink-soft)' }}>Pictures are always kept just as they are. Switch this on to get bright texta colour drawings too.</p>
           </div>
-          <button role="switch" className="switch" aria-checked={alsoSketch} aria-label="Also turn them into sketches" onClick={toggleSketch}><span /></button>
+          <button role="switch" className="switch" aria-checked={alsoTexta} aria-label="Also colour them in with textas" onClick={toggleTexta}><span /></button>
         </div>
 
         <input ref={photosInput} type="file" accept="image/*" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />

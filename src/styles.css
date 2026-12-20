@@ -105,7 +105,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .tool--save.on { background: var(--sage-mid); color: var(--sage-deep); }
 .tool--lock { flex-grow: 170; background: var(--rose); color: var(--rose-ink); }
 
-/* ---------- notebook panel (gallery, sketches) ---------- */
+/* ---------- notebook panel (gallery, colouring in) ---------- */
 .notebook {
   position: absolute;
   top: calc(116px + env(safe-area-inset-top)); left: 24px; right: 24px;
@@ -143,6 +143,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 .btn--mist { background: var(--mist); color: var(--mist-ink); box-shadow: var(--pop); }
 .btn--rose { background: var(--rose); color: var(--rose-ink); box-shadow: var(--pop); }
+.btn--texta { background: #f4dfe2; color: var(--rose-ink); box-shadow: var(--pop); }
 .btn--sage { background: var(--sage-mid); color: var(--sage-deep); box-shadow: var(--pop); }
 .btn--ghost { border-color: transparent; background: transparent; color: var(--mist-ink); }
 .btn--big { height: 50px; padding: 0 22px; font-size: 18px; }
@@ -175,12 +176,9 @@ button:disabled { cursor: default; opacity: 0.45; }
   font: 700 11px var(--f-round); letter-spacing: 0.04em;
 }
 .tile-tag.pic { background: var(--mist); color: var(--mist-ink); }
-.tile-tag.sk { background: var(--oat); color: var(--ink-soft); }
 .tile-tag.tx { background: #f4dfe2; color: var(--rose-ink); }
 .tile-photo { width: 100%; height: 118px; border-radius: 10px; overflow: hidden; background: var(--oat); }
-.tile-photo img, .tile-sketch img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tile-sketch { width: 100%; height: 118px; display: flex; align-items: center; justify-content: center; }
-.tile-sketch img { object-fit: contain; }
+.tile-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .empty {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
@@ -221,8 +219,6 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: var(--paper); border: var(--line); border-radius: 26px; box-shadow: var(--pop-3);
   transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-.picture-type { display: flex; flex-direction: column; gap: 10px; font: 700 18px var(--f-round); }
-.picture-type .chips { flex-wrap: nowrap; }
 .controls.hidden { transform: translate(-50%, calc(100% + 60px)); }
 .slider { flex: 1 1 300px; max-width: 300px; display: flex; flex-direction: column; gap: 14px; }
 .slider label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 18px var(--f-round); }
@@ -334,7 +330,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 .action-list button:first-child { border-top: 0; height: 54px; background: #f2e3e4; color: #7d3442; font-weight: 800; }
 
-/* ---------- making sketches ---------- */
+/* ---------- colouring in (Texta Colour for many pictures) ---------- */
 .progress { flex: 1; height: 18px; border: var(--line); border-radius: 999px; background: #ffffff; overflow: hidden; }
 .progress > div { height: 100%; background: var(--sage-mid); transition: width 0.3s; }
 .job-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; }
