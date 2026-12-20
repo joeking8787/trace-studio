@@ -14,11 +14,15 @@ describe('picture storage', () => {
   });
 });
 
-describe('sketch settings', () => {
-  it('are kept with the picture', async () => {
+describe('texta colourings', () => {
+  it('are kept with the picture, and can be taken off it', async () => {
     const photo = new Blob(['x'], { type: 'image/jpeg' });
-    const sketchParams = { darkness: 30, smoothness: 80, style: 'fine' as const };
-    await putPicture({ id: 'p', name: 'P', createdAt: 3, source: 'photos', photo, sketchParams });
-    expect((await getPicture('p'))?.sketchParams).toEqual(sketchParams);
+    const texta = new Blob(['t'], { type: 'image/jpeg' });
+    await putPicture({ id: 'p', name: 'P', createdAt: 3, source: 'toy', photo, texta });
+    expect((await getPicture('p'))?.texta).toBeDefined();
+    await putPicture({ ...(await getPicture('p'))!, texta: undefined });
+    const rec = await getPicture('p');
+    expect(rec?.texta).toBeUndefined();
+    expect(rec?.photo).toBeDefined();
   });
 });

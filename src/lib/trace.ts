@@ -1,10 +1,7 @@
 /** What is on the tracing screen, and how it is placed. */
 
-import type { SketchOptions } from './sketch';
-
 export type Subject =
   | { kind: 'stencil'; id: string }
-  | { kind: 'sketch'; recordId: string }
   | { kind: 'photo'; recordId: string }
   | { kind: 'texta'; recordId: string };
 
@@ -21,19 +18,20 @@ export interface Placement {
 export interface TraceState {
   subject: Subject;
   place: Placement;
+  /** Line Darkness of a library drawing. */
   darkness: number;
-  smoothness: number;
+  /** Picture Fade of a photo or texta colouring. */
   fade: number;
 }
 
 export const HOME: Placement = { x: 0, y: 0, scale: 1, rotate: 0, flip: false };
 
-/** `saved` is the picture's stored sketch settings, so its sliders match its sketch. */
-export function newTrace(subject: Subject, saved?: SketchOptions): TraceState {
+export function newTrace(subject: Subject): TraceState {
   // A texta colouring is shown bright (its colours are the point); a photo starts a little faded.
-  return { subject, place: { ...HOME }, darkness: saved?.darkness ?? 72, smoothness: saved?.smoothness ?? 45,
-    fade: subject.kind === 'texta' ? 0 : 30 };
+  return { subject, place: { ...HOME }, darkness: 72, fade: subject.kind === 'texta' ? 0 : 30 };
 }
+
+const KINDS: Subject['kind'][] = ['stencil', 'photo', 'texta'];
 
 export function sameSubject(a: Subject | undefined, b: Subject | undefined) {
   if (!a || !b || a.kind !== b.kind) return false;
@@ -45,7 +43,9 @@ const KEY = 'trace.current';
 export function loadTrace(): TraceState | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as TraceState) : null;
+    const t = raw ? (JSON.parse(raw) as TraceState) : null;
+    // A drawing saved by an older version (a black sketch) is no longer something to trace.
+    return t && KINDS.includes(t.subject?.kind) ? t : null;
   } catch {
     return null;
   }
@@ -66,6 +66,5 @@ export const scaleToSize = (s: number) => Math.round(Math.min(100, Math.max(0, 6
 export const stencilStroke = (darkness: number, locked = false) => (1.4 + (darkness / 100) * 2) * (locked ? 1.6 : 1);
 
 export const darknessWord = (v: number) => (v < 30 ? 'light' : v < 60 ? 'medium' : v < 88 ? 'dark!' : 'extra dark!');
-export const smoothWord = (v: number) => (v < 30 ? 'lots of detail' : v < 65 ? 'just right' : 'extra smooth');
 export const fadeWord = (v: number) => (v < 8 ? 'none' : v < 45 ? 'a little' : v < 75 ? 'lots' : 'very faded');
 export const sizeWord = (s: number) => (s < 0.88 ? 'smaller' : s > 1.14 ? 'bigger' : 'fits the page');

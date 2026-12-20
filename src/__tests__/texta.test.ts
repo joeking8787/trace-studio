@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEngine, handleRequest, type Response } from '../lib/outline/engine';
-import { toLab } from '../lib/outline/quantize';
+import { createEngine, handleRequest, type Response } from '../lib/restyle/engine';
+import { toLab } from '../lib/restyle/colour';
 import { band, fromLab, median, textaStyle } from '../lib/texta';
 import { canvas, photoLike } from './helpers/fixtures';
 
@@ -102,17 +102,17 @@ describe('texta colour', () => {
   it('is made by the outline engine as a JPEG', async () => {
     const px = photoLike(60, 40);
     const encodeColour = vi.fn(async () => new Blob(['jpeg'], { type: 'image/jpeg' }));
-    const e = createEngine({ decode: async () => px, encode: async () => new Blob(), encodeColour });
+    const e = createEngine({ decode: async () => px, encodeColour });
     const replies: Response[] = [];
     await handleRequest(e, { type: 'texta', id: 1, photo: new Blob(), opts: { darkness: 60, smoothness: 55 } }, (r) => replies.push(r));
     expect(replies[0]).toMatchObject({ type: 'texta', id: 1 });
     expect(encodeColour).toHaveBeenCalledWith(expect.objectContaining({ width: 60, height: 40 }));
   });
 
-  it('answers with an error where colour pictures cannot be saved', async () => {
-    const e = createEngine({ decode: async () => photoLike(20, 20), encode: async () => new Blob() });
+  it('answers with an error when the picture cannot be opened', async () => {
+    const e = createEngine({ decode: async () => { throw new Error('Could not open that picture'); }, encodeColour: async () => new Blob() });
     const replies: Response[] = [];
     await handleRequest(e, { type: 'texta', id: 2, photo: new Blob(), opts: { darkness: 60, smoothness: 55 } }, (r) => replies.push(r));
-    expect(replies[0].type).toBe('error');
+    expect(replies[0]).toEqual({ type: 'error', id: 2, message: 'Could not open that picture' });
   });
 });

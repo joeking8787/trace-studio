@@ -1,5 +1,7 @@
 # Spec: Better "any picture → traceable outline" conversion
 
+> **Superseded (2026-12-20):** Black Sketch and the outline pipeline described here were removed. Texta Colour is now how pictures are turned into something to trace; see [`docs/specs/2026-12-20-texta-default-design.md`](../specs/2026-12-20-texta-default-design.md).
+
 Date: 2026-12-19 · Status: draft for review · Scope: `src/lib/sketch.ts`, `src/lib/images.ts`, `src/components/Stage.tsx`, `src/components/BatchScreen.tsx`, `src/App.tsx`, `src/lib/db.ts`, `src/lib/export.ts`
 
 ## 1. Goal

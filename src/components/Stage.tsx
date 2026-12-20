@@ -1,17 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { stencilById } from '../data/stencils';
 import type { PictureRecord } from '../lib/db';
-import type { ShownSketch } from '../lib/export';
 import { useBlobUrl, useElementSize, useWakeLock } from '../lib/hooks';
-import { alphaToInk, type SketchOptions } from '../lib/sketch';
-import type { Mask } from '../lib/outline/pipeline';
-import type { PictureType } from '../lib/outline/routes';
-import { useLiveOutline } from '../lib/useOutline';
 import {
-  clampScale, darknessWord, fadeWord, HOME, scaleToSize, sizeToScale, sizeWord, smoothWord, stencilStroke,
+  clampScale, darknessWord, fadeWord, newTrace, scaleToSize, sizeToScale, sizeWord, stencilStroke,
   type Placement, type TraceState,
 } from '../lib/trace';
-import { FadeIcon, FlipIcon, LockIcon, MarkerIcon, PencilIcon, ResetIcon, SizeIcon, Sun, WaveIcon } from './Icons';
+import { FadeIcon, FlipIcon, LockIcon, MarkerIcon, PencilIcon, ResetIcon, SizeIcon, Sun } from './Icons';
 import { StencilArt } from './StencilArt';
 
 interface Props {
@@ -20,19 +15,13 @@ interface Props {
   record?: PictureRecord;
   locked: boolean;
   onUnlock: () => void;
-  /** A sketch was remade with new slider values: keep it (PNG, plus SVG when made). */
-  onSketch: (recordId: string, sketch: Blob, params: SketchOptions, svg?: string) => void;
-  /** Gives the files of the sketch currently shown (so Save Outline uses the latest one). */
-  onShownSketch: (current: () => Promise<ShownSketch | undefined>) => void;
-  /** Transform to black sketch: trace this picture as black line art. */
-  onBlackSketch: (recordId: string) => void;
   /** Restyle this picture in texta (felt-tip marker) colours. */
   onTexta: (recordId: string) => void;
 }
 
 const HINT_KEY = 'trace.hinted';
 
-export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onShownSketch, onBlackSketch, onTexta }: Props) {
+export function Stage({ trace, onChange, record, locked, onUnlock, onTexta }: Props) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { w, h } = useElementSize(el);
   const kind = trace.subject.kind;
@@ -40,27 +29,9 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
   const picture = kind === 'photo' || kind === 'texta';
   const stencil = trace.subject.kind === 'stencil' ? stencilById(trace.subject.id) : undefined;
 
-  // ----- live outline: remade when Line Darkness, Smoothness or the picture type change -----
-  // The type is guessed from the picture unless the person picked one (kept with the record).
-  const [type, setType] = useState<PictureType | undefined>(record?.sketchParams?.type);
-  useEffect(() => setType(record?.sketchParams?.type), [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useLiveOutline({
-    record, active: kind === 'sketch', locked, onSave: onSketch,
-    params: { darkness: trace.darkness, smoothness: trace.smoothness, style: record?.sketchParams?.style ?? 'bold', type },
-  });
-  const shownType = type ?? live.mask?.type;
-  useEffect(() => onShownSketch(live.current), [live.current, onShownSketch]);
-
-  // A photo, or a sketch's stored PNG until the live outline takes over.
-  const url = useBlobUrl(kind === 'photo' ? record?.photo : kind === 'texta' ? record?.texta
-    : live.mask ? undefined : record?.sketch);
-  // Crisp vector lines: the settled live outline, or else the stored SVG.
-  const svgText = kind !== 'sketch' ? undefined : live.mask ? live.svg : record?.sketchSvg;
-  const svgBlob = useMemo(() => (svgText ? new Blob([svgText], { type: 'image/svg+xml' }) : undefined), [svgText]);
-  const svgUrl = useBlobUrl(svgBlob);
+  const url = useBlobUrl(kind === 'photo' ? record?.photo : kind === 'texta' ? record?.texta : undefined);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-
-  const shape = live.mask ? { w: live.mask.width, h: live.mask.height } : natural;
+  const shape = natural;
 
   // ----- size of the drawing on screen -----
   let bw: number;
@@ -144,7 +115,7 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
     },
   };
 
-  const reset = () => onChange({ ...trace, place: { ...HOME }, darkness: 72, smoothness: 45, fade: 30 });
+  const reset = () => onChange({ ...newTrace(trace.subject) });
   const ring = Math.max(bw, bh) * 1.47;
   const ready = bw > 0;
 
@@ -171,13 +142,8 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
               opacity: picture ? 1 - trace.fade * 0.0093 : 1 }}>
               {stencil ? (
                 <StencilArt s={stencil} size="100%" stroke={stencilStroke(trace.darkness, locked)} />
-              ) : svgUrl ? (
-                <img src={svgUrl} alt={`${record?.name} outline`} />
-              ) : live.mask ? (
-                <MaskCanvas mask={live.mask} label={`${record?.name} outline`} />
               ) : url ? (
-                <img src={url} alt={kind === 'photo' ? `${record?.name}, shown as it is`
-                  : kind === 'texta' ? `${record?.name} in texta colours` : `${record?.name} outline`} />
+                <img src={url} alt={kind === 'texta' ? `${record?.name} in texta colours` : `${record?.name}, shown as it is`} />
               ) : null}
             </div>
             {picture && !locked && (
@@ -202,25 +168,10 @@ export function Stage({ trace, onChange, record, locked, onUnlock, onSketch, onS
       )}
 
       <Controls trace={trace} onChange={onChange} hidden={locked} onReset={reset}
-        type={shownType} onType={setType} onBlackSketch={record ? () => onBlackSketch(record.id) : undefined}
         onTexta={record && kind === 'photo' ? () => onTexta(record.id) : undefined} />
       {locked && <LockLayer onUnlock={onUnlock} />}
     </div>
   );
-}
-
-/** Black lines from an outline mask, drawn straight onto a canvas. */
-function MaskCanvas({ mask, label }: { mask: Mask; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const c = ref.current;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return;
-    c.width = mask.width;
-    c.height = mask.height;
-    ctx.putImageData(new ImageData(alphaToInk(mask.alpha), mask.width, mask.height), 0, 0);
-  }, [mask]);
-  return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
 /** The turn arrow and resize handles around a stencil (from the design). */
@@ -256,18 +207,8 @@ function Slider({ id, label, icon, word, wordColor, color, value, onChange }: {
   );
 }
 
-const TYPES: { type: PictureType; label: string }[] = [
-  { type: 'line', label: 'Drawing' },
-  { type: 'flat', label: 'Cartoon' },
-  { type: 'photo', label: 'Photo' },
-];
-
-function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketch, onTexta }: {
+function Controls({ trace, onChange, hidden, onReset, onTexta }: {
   trace: TraceState; onChange: (t: TraceState) => void; hidden: boolean; onReset: () => void;
-  /** The picture type the outline is made for (guessed until picked). */
-  type?: PictureType; onType: (t: PictureType) => void;
-  /** Shown for a picture: turns it into a black sketch. */
-  onBlackSketch?: () => void;
   /** Shown for a photo: restyles it in texta colours. */
   onTexta?: () => void;
 }) {
@@ -288,35 +229,12 @@ function Controls({ trace, onChange, hidden, onReset, type, onType, onBlackSketc
         <>
           <Slider id="dark" label="Line Darkness" icon={<PencilIcon size={24} color="#9C4A5A" />} word={darknessWord(trace.darkness)}
             wordColor="#8E3E4C" color="#D9A0A8" value={trace.darkness} onChange={(darkness) => set({ darkness })} />
-          {kind === 'sketch' && (
-            <Slider id="smooth" label="Smoothness" icon={<WaveIcon size={24} color="#3F5E45" />} word={smoothWord(trace.smoothness)}
-              wordColor="#3F5E45" color="#B7C8AF" value={trace.smoothness} onChange={(smoothness) => set({ smoothness })} />
-          )}
-          {kind === 'sketch' && (
-            <div className="picture-type">
-              <span id="ptype">Picture</span>
-              <div className="chips" role="group" aria-labelledby="ptype">
-                {TYPES.map((t) => (
-                  <button key={t.type} className={`chip${type === t.type ? ' on' : ''}`} aria-pressed={type === t.type}
-                    onClick={() => onType(t.type)} tabIndex={hidden ? -1 : 0}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </>
       )}
       {picture && onTexta && (
         <button className="square square--rose" onClick={onTexta} tabIndex={hidden ? -1 : 0}
           title="Colour this picture in with bright textas and black outlines">
           <MarkerIcon size={28} />Texta Colour
-        </button>
-      )}
-      {picture && onBlackSketch && (
-        <button className="square square--sage" onClick={onBlackSketch} tabIndex={hidden ? -1 : 0}
-          title="Trace this picture into black lines">
-          <PencilIcon size={28} />Black Sketch
         </button>
       )}
       <button className="square square--mist" onClick={() => set({ place: { ...trace.place, flip: !trace.place.flip } })}

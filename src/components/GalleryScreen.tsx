@@ -4,7 +4,7 @@ import type { PictureRecord } from '../lib/db';
 import { useBlobUrl } from '../lib/hooks';
 import type { Subject } from '../lib/trace';
 import { sameSubject } from '../lib/trace';
-import { Heart, PencilIcon, PlusIcon, TrashIcon } from './Icons';
+import { Heart, MarkerIcon, PlusIcon, TrashIcon } from './Icons';
 import { StencilArt } from './StencilArt';
 
 const TILTS = [-1, 0.8, -0.5, 1, -0.8];
@@ -16,7 +16,6 @@ const CHIP_COLOR: Record<string, string> = {
 const TAG = {
   photo: { cls: 'pic', label: 'PICTURE' },
   texta: { cls: 'tx', label: 'TEXTA' },
-  sketch: { cls: 'sk', label: 'SKETCH' },
 } as const;
 
 const tilt = (i: number) => TILTS[(i + Math.floor(i / 5)) % 5];
@@ -28,17 +27,17 @@ function Tape({ i }: { i: number }) {
   );
 }
 
-/** What the one gallery shows: everything, the pictures added on this iPad, their sketches, or a kind of drawing. */
-export type GalleryFilter = 'All' | 'Pictures' | 'Sketches' | Category;
-const FILTERS: GalleryFilter[] = ['All', 'Pictures', 'Sketches', ...CATEGORIES];
+/** What the one gallery shows: everything, the pictures added on this iPad, their texta colourings, or a kind of drawing. */
+export type GalleryFilter = 'All' | 'Pictures' | 'Texta' | Category;
+const FILTERS: GalleryFilter[] = ['All', 'Pictures', 'Texta', ...CATEGORIES];
 
-/** One tile: a drawing from the app's library, or a picture or sketch added on this iPad. */
+/** One tile: a drawing from the app's library, or a picture or texta colouring added on this iPad. */
 type Item =
   | { key: string; kind: 'stencil'; s: Stencil }
-  | { key: string; kind: 'photo' | 'sketch' | 'texta'; rec: PictureRecord };
+  | { key: string; kind: 'photo' | 'texta'; rec: PictureRecord };
 
-/** What can be deleted from a picture: all of it, or only something made from it. */
-export type PicturePart = 'photo' | 'sketch' | 'texta';
+/** What can be deleted from a picture: all of it, or only its texta colouring. */
+export type PicturePart = 'photo' | 'texta';
 
 const subjectOf = (it: Item): Subject => (it.kind === 'stencil'
   ? { kind: 'stencil', id: it.s.id } : { kind: it.kind, recordId: it.rec.id });
@@ -52,8 +51,8 @@ interface Props {
   onPick: (s: Subject) => void;
   onAddPhotos: () => void;
   onDelete: (items: { id: string; part: PicturePart }[]) => void;
-  /** Turns these pictures into black sketches (auto-traced to smooth vector lines). */
-  onBlackSketch: (ids: string[]) => void;
+  /** Colours these pictures in with textas. */
+  onTexta: (ids: string[]) => void;
 }
 
 /** The one gallery: the app's drawings and everything added on this iPad, together. */
@@ -64,12 +63,11 @@ export function GalleryScreen(p: Props) {
 
   const items = useMemo(() => {
     const out: Item[] = [];
-    const mine = filter === 'All' || filter === 'Pictures' || filter === 'Sketches';
+    const mine = filter === 'All' || filter === 'Pictures' || filter === 'Texta';
     if (mine) {
       for (const rec of pictures) {
-        if (filter !== 'Sketches') out.push({ key: `${rec.id}:photo`, kind: 'photo', rec });
+        if (filter !== 'Texta') out.push({ key: `${rec.id}:photo`, kind: 'photo', rec });
         if (filter !== 'Pictures' && rec.texta) out.push({ key: `${rec.id}:texta`, kind: 'texta', rec });
-        if (filter !== 'Pictures' && rec.sketch) out.push({ key: `${rec.id}:sketch`, kind: 'sketch', rec });
       }
     }
     if (filter === 'All' || !mine) {
@@ -97,17 +95,17 @@ export function GalleryScreen(p: Props) {
     if (!chosen.length) return;
     const msg = chosen.some((c) => c.kind === 'photo')
       ? `Delete ${chosen.length} item${chosen.length > 1 ? 's' : ''}? Deleting a picture also deletes what was made from it.`
-      : `Delete ${chosen.length} drawing${chosen.length > 1 ? 's' : ''}?`;
+      : `Delete ${chosen.length} texta colouring${chosen.length > 1 ? 's' : ''}?`;
     if (!window.confirm(msg)) return;
     p.onDelete(chosen.map((c) => ({ id: c.rec.id, part: c.kind })));
     stopSelecting();
   };
 
-  const blackSketch = () => {
+  const texta = () => {
     if (!photoIds.length) return;
-    const redo = chosen.filter((c) => c.kind === 'photo' && c.rec.sketch).length;
-    if (redo && !window.confirm(`${redo === 1 ? 'One picture already has' : `${redo} pictures already have`} a sketch. Make ${redo === 1 ? 'it' : 'them'} again?`)) return;
-    p.onBlackSketch(photoIds);
+    const redo = chosen.filter((c) => c.kind === 'photo' && c.rec.texta).length;
+    if (redo && !window.confirm(`${redo === 1 ? 'One picture is' : `${redo} pictures are`} already coloured in. Colour ${redo === 1 ? 'it' : 'them'} again?`)) return;
+    p.onTexta(photoIds);
     stopSelecting();
   };
 
@@ -120,9 +118,9 @@ export function GalleryScreen(p: Props) {
           {selecting ? (
             <>
               <button className="btn" onClick={() => setSel(new Set(selectable.map((i) => i.key)))} disabled={!selectable.length}>Select All</button>
-              <button className="btn btn--sage" onClick={blackSketch} disabled={!photoIds.length}
-                title="Trace the chosen pictures into black line sketches">
-                <PencilIcon size={20} />Black Sketch{photoIds.length ? ` (${photoIds.length})` : ''}
+              <button className="btn btn--texta" onClick={texta} disabled={!photoIds.length}
+                title="Colour the chosen pictures in with bright textas and black outlines">
+                <MarkerIcon size={20} />Texta Colour{photoIds.length ? ` (${photoIds.length})` : ''}
               </button>
               <button className="btn btn--rose" onClick={del} disabled={!sel.size}><TrashIcon size={20} />Delete{sel.size ? ` (${sel.size})` : ''}</button>
               <button className="btn" onClick={stopSelecting}>Done</button>
@@ -140,7 +138,7 @@ export function GalleryScreen(p: Props) {
           {FILTERS.map((f) => (
             <button key={f} className={`chip ${CHIP_COLOR[f] ?? ''}${filter === f ? ' on' : ''}`} aria-pressed={filter === f}
               onClick={() => p.onFilter(f)}>
-              {f}{f === 'Pictures' && p.newCount > 0 && filter !== 'Pictures' && filter !== 'Sketches' && <span className="badge">{p.newCount} new</span>}
+              {f}{f === 'Pictures' && p.newCount > 0 && filter !== 'Pictures' && filter !== 'Texta' && <span className="badge">{p.newCount} new</span>}
             </button>
           ))}
         </div>
@@ -150,10 +148,10 @@ export function GalleryScreen(p: Props) {
       </div>
       {items.length === 0 ? (
         <div className="empty">
-          <p className="h2" style={{ fontSize: 26 }}>{filter === 'Sketches' ? 'No sketches yet' : 'No pictures yet'}</p>
-          {filter === 'Sketches'
-            ? <p>Tap <b>Select</b>, choose some pictures and tap <b>Black Sketch</b> to turn them into line drawings.</p>
-            : <p>Tap <b>Add Photos</b> to bring in pictures from the iPad, or <b>Take Toy Photo</b> to make a stencil of a toy.</p>}
+          <p className="h2" style={{ fontSize: 26 }}>{filter === 'Texta' ? 'Nothing coloured in yet' : 'No pictures yet'}</p>
+          {filter === 'Texta'
+            ? <p>Tap <b>Select</b>, choose some pictures and tap <b>Texta Colour</b> to colour them in.</p>
+            : <p>Tap <b>Add Photos</b> to bring in pictures from the iPad, or <b>Take Toy Photo</b> to colour in a toy.</p>}
         </div>
       ) : (
         <div className="notebook-scroll">
@@ -174,9 +172,9 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
   item: Item; i: number; picked: boolean; selecting: boolean; selected: boolean; onClick: () => void;
 }) {
   const rec = item.kind === 'stencil' ? undefined : item.rec;
-  const url = useBlobUrl(item.kind === 'photo' ? rec?.photo : item.kind === 'texta' ? rec?.texta : rec?.sketch);
+  const url = useBlobUrl(item.kind === 'photo' ? rec?.photo : rec?.texta);
   const name = item.kind === 'stencil' ? item.s.name : item.rec.name;
-  const what = item.kind === 'stencil' ? '' : item.kind === 'photo' ? ' picture' : item.kind === 'texta' ? ' texta colouring' : ' sketch';
+  const what = item.kind === 'stencil' ? '' : item.kind === 'photo' ? ' picture' : ' texta colouring';
   const locked = selecting && item.kind === 'stencil';
   return (
     <button className={`tile${picked ? ' picked' : ''}${selected ? ' selected' : ''}`}
@@ -190,7 +188,7 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
       ) : (
         <>
           <span className={`tile-tag ${TAG[item.kind].cls}`} style={{ zIndex: 1 }}>{TAG[item.kind].label}</span>
-          <div className={item.kind === 'sketch' ? 'tile-sketch' : 'tile-photo'}>{url && <img src={url} alt="" />}</div>
+          <div className="tile-photo">{url && <img src={url} alt="" />}</div>
         </>
       )}
       <span className="tile-name">{name}</span>

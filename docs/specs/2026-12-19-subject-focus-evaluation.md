@@ -1,5 +1,7 @@
 # Phase 4 evaluation: subject focus (background removal)
 
+> **Superseded (2026-12-20):** Black Sketch and the outline pipeline described here were removed. Texta Colour is now how pictures are turned into something to trace; see [`docs/specs/2026-12-20-texta-default-design.md`](../specs/2026-12-20-texta-default-design.md).
+
 Date: 2026-12-19. Status: **evaluated, not built. Decision (2026-12-19): leave subject focus out.** Look at option 2 again only if busy photos turn out to be common.
 
 ## Question

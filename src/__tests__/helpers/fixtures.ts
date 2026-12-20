@@ -1,5 +1,5 @@
 /** Synthetic test pictures, made in code so they need no files or licences. */
-import type { Pixels } from '../../lib/sketch';
+import type { Pixels } from '../../lib/pixels';
 
 type RGB = [number, number, number];
 
