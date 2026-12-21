@@ -27,7 +27,7 @@ for what the app does and how it is put on the iPad.
 ## Default build process for a feature
 
 When asked to build a feature, follow these steps in order. Don't stop to ask between
-them unless a decision is genuinely the user's to make.
+them unless a decision is genuinely the user's to make. (Small fixes: see below the steps.)
 
 1. **Plan.** Read the code that the feature touches. Write a short plan in
    `docs/plans/YYYY-MM-DD-<topic>.md` (goal, approach, steps, known limits).
@@ -48,18 +48,27 @@ them unless a decision is genuinely the user's to make.
    (Chromium is pre-installed) through the changed flows, take screenshots, and check
    there are no console errors. Use a test agent for this if it helps.
 6. **Docs.** Update README.md, the plan/spec, and this file if the rules change.
-7. **Ship by default.** Commit, push the branch, open a pull request on GitHub, and
-   **merge it into `main`**. Pushing to `main` runs `.github/workflows/deploy.yml`, which
-   tests, builds and publishes to GitHub Pages; the installed app updates the next time
-   it is opened online. Do this without asking first; report the PR link, and say if the
-   deploy failed.
+7. **Open a pull request; the user merges.** Commit, push the branch and open a pull
+   request on GitHub with a short plain-words summary and screenshots of any UI change.
+   `.github/workflows/test.yml` tests and builds it.
+   **Don't merge it.** The user reviews and merges; merging to `main` runs
+   `.github/workflows/deploy.yml`, which tests, builds and publishes to GitHub Pages, and
+   the installed app updates the next time it is opened online. Report the PR link.
 
    In cloud sessions `gh pr create` may be blocked; use the REST API:
    ```bash
    gh api repos/joeking8787/trace-studio/pulls -f title='…' -f head='claude/<topic>' -f base='main' -F body=@body.md
-   gh api -X PUT repos/joeking8787/trace-studio/pulls/<n>/merge -f merge_method=merge
    gh api repos/joeking8787/trace-studio/actions/runs --jq '.workflow_runs[0] | {status, conclusion, html_url}'
    ```
+
+**Small fixes** (a bug, wording, one picture, a style tweak) skip steps 1, 2 and 6:
+branch, fix, test, check, pull request.
+
+**Plans and specs** always go in `docs/plans/` and `docs/specs/`, also when a skill or
+plugin suggests another folder.
+
+If a new request is unrelated to the work in this session, suggest starting a fresh
+session first.
 
 ## Layout
 
