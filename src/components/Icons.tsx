@@ -26,6 +26,10 @@ export const SaveIcon = (p: P) => (
 export const LockIcon = (p: P) => (
   <Svg {...p}><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></Svg>
 );
+/** A magic wand with sparkles, for Make a Picture. */
+export const WandIcon = (p: P) => (
+  <Svg {...p}><path d="M4 20L15 9" /><path d="M13 7l4 4" /><path d="M18 2.5v3M16.5 4h3M20.5 9v2.4M19.3 10.2h2.4M9 3v2.4M7.8 4.2h2.4" /></Svg>
+);
 export const PencilIcon = (p: P) => (
   <Svg {...p}><path d="M4 20l4-1 11-11-3-3L5 16z" /></Svg>
 );

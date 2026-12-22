@@ -1,0 +1,20 @@
+name = "trace-studio-draw"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The address Trace Studio is served from (no trailing slash).
+ALLOWED_ORIGIN = "https://joeking8787.github.io"
+# The Gemini image model. Change it here if Google renames it, then `npx wrangler deploy`.
+GEMINI_MODEL = "gemini-3.1-flash-image"
+# Pictures per day for everyone together (needs the COUNTS store below).
+DAILY_LIMIT = "40"
+
+# The Gemini key is a secret, never written here:
+#   npx wrangler secret put GEMINI_KEY
+
+# The daily count store. Create it with `npx wrangler kv namespace create COUNTS`,
+# then paste the id it prints here and remove the # from these three lines.
+# [[kv_namespaces]]
+# binding = "COUNTS"
+# id = "paste-the-id-here"

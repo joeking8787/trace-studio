@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddPhotosDialog } from './components/AddPhotosDialog';
 import { BatchScreen } from './components/BatchScreen';
+import { MakePictureDialog } from './components/MakePictureDialog';
 import { GalleryScreen, type GalleryFilter, type PicturePart } from './components/GalleryScreen';
 import { SavePopover } from './components/SavePopover';
 import { Stage } from './components/Stage';
@@ -9,10 +10,14 @@ import { stencilById } from './data/stencils';
 import { deletePicture, getPicture, listPictures, newId, nextName, putPicture, type PictureRecord } from './lib/db';
 import { renderOutline } from './lib/export';
 import { makeTexta, normalizePhoto } from './lib/images';
+import { relayUrl } from './lib/make/client';
+import { titleFrom } from './lib/make/prompt';
 import { loadTrace, newTrace, sameSubject, storeTrace, type Subject, type TraceState } from './lib/trace';
 
 type View = 'gallery' | 'stage' | 'batch';
-type Dialog = null | 'add' | 'save';
+type Dialog = null | 'add' | 'make' | 'save';
+/** Make a Picture is offered only when the app was built with a picture relay. */
+const CAN_MAKE = !!relayUrl();
 const SEEN_KEY = 'trace.seenAt';
 
 export default function App() {
@@ -117,6 +122,8 @@ export default function App() {
       toyInput.current?.click();
     } else if (t === 'add') {
       setDialog('add');
+    } else if (t === 'make') {
+      setDialog('make');
     } else if (t === 'save') {
       setDialog('save');
     } else if (t === 'lock' && trace) {
@@ -161,6 +168,19 @@ export default function App() {
     });
   };
 
+  /** Keeps a Make a Picture drawing and opens it on the tracing screen, unfaded. */
+  const keepMade = (picture: Blob, words: string) => {
+    run('Keeping your picture…', async () => {
+      const photo = await normalizePhoto(picture);
+      const rec: PictureRecord = { id: newId(), name: titleFrom(words), createdAt: Date.now(), source: 'made', photo, prompt: words };
+      await putPicture(rec);
+      await refresh();
+      setTrace({ ...newTrace({ kind: 'photo', recordId: rec.id }), fade: 0 });
+      setDialog(null);
+      setView('stage');
+    });
+  };
+
   const makeOutline = useCallback(async () => renderOutline(trace!, record),
     // Made once per opening of the popover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,10 +215,12 @@ export default function App() {
 
   const newCount = pictures.filter((p) => p.createdAt > seenAt).length;
   const active: ToolId | null = dialog === 'save' ? 'save'
+    : dialog === 'make' ? 'make'
     : dialog ? 'add'
       : view === 'gallery' ? 'gallery'
         : view === 'batch' ? 'add'
-          : record?.source === 'toy' ? 'toy' : null;
+          : record?.source === 'toy' ? 'toy'
+            : record?.source === 'made' && CAN_MAKE ? 'make' : null;
 
   return (
     <div className="app">
@@ -214,10 +236,13 @@ export default function App() {
         <BatchScreen key={batch.join()} ids={batch} onSaved={refresh} onFinish={() => showMine('Texta')} />
       )}
 
-      <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} onTool={onTool} />
+      <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} canMake={CAN_MAKE} onTool={onTool} />
 
       {dialog === 'add' && (
         <AddPhotosDialog onClose={() => setDialog(null)} onAdd={addFiles} />
+      )}
+      {dialog === 'make' && (
+        <MakePictureDialog onClose={() => setDialog(null)} onKeep={keepMade} />
       )}
       {dialog === 'save' && trace && (
         <SavePopover anchor={saveBtn.current?.getBoundingClientRect() ?? null} make={makeOutline}

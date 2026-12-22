@@ -8,12 +8,17 @@ export interface PictureRecord {
   id: string;
   name: string;
   createdAt: number;
-  /** 'online' is for pictures saved by the old Search Online, still kept on some iPads. */
-  source: 'toy' | 'photos' | 'online';
+  /**
+   * 'made' is a line drawing from Make a Picture (Gemini). 'online' is for pictures saved
+   * by the old Search Online, still kept on some iPads.
+   */
+  source: 'toy' | 'photos' | 'made' | 'online';
   /** The picture exactly as it was added (JPEG). */
   photo: Blob;
   /** The picture restyled as a texta (felt-tip marker) colour drawing (JPEG), if any. */
   texta?: Blob;
+  /** The words a Make a Picture drawing was made from. */
+  prompt?: string;
   /** Where an online picture came from, for credit. */
   credit?: string;
 }
