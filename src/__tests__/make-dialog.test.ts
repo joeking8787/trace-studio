@@ -130,14 +130,8 @@ describe('Make a Picture dialog', () => {
 });
 
 describe('Make a Picture in the toolbar and gallery', () => {
-  const tools = (canMake: boolean) => act(() => root.render(createElement(Toolbar, {
-    active: null, hidden: false, canTrace: false, canMake, onTool: () => {},
-  })));
-
-  it('shows the toolbar button only when the relay is set up', () => {
-    tools(false);
-    expect(button('Make a Picture')).toBeUndefined();
-    tools(true);
+  it('always shows the Make a Picture button in the toolbar', () => {
+    act(() => root.render(createElement(Toolbar, { active: null, hidden: false, canTrace: false, onTool: () => {} })));
     expect(button('Make a Picture')).toBeTruthy();
   });
 

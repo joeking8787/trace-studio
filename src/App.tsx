@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddPhotosDialog } from './components/AddPhotosDialog';
 import { BatchScreen } from './components/BatchScreen';
+import { GeminiHandoffDialog } from './components/GeminiHandoffDialog';
 import { MakePictureDialog } from './components/MakePictureDialog';
 import { GalleryScreen, type GalleryFilter, type PicturePart } from './components/GalleryScreen';
 import { SavePopover } from './components/SavePopover';
@@ -11,13 +12,17 @@ import { deletePicture, getPicture, listPictures, newId, nextName, putPicture, t
 import { renderOutline } from './lib/export';
 import { makeTexta, normalizePhoto } from './lib/images';
 import { relayUrl } from './lib/make/client';
+import { loadPending, type Pending } from './lib/make/handoff';
 import { titleFrom } from './lib/make/prompt';
 import { loadTrace, newTrace, sameSubject, storeTrace, type Subject, type TraceState } from './lib/trace';
 
 type View = 'gallery' | 'stage' | 'batch';
 type Dialog = null | 'add' | 'make' | 'save';
-/** Make a Picture is offered only when the app was built with a picture relay. */
-const CAN_MAKE = !!relayUrl();
+/**
+ * Make a Picture: the built-in version when the app was built with a picture relay,
+ * otherwise the hand-off to the Gemini app on the iPad.
+ */
+const HAS_RELAY = !!relayUrl();
 const SEEN_KEY = 'trace.seenAt';
 
 export default function App() {
@@ -31,6 +36,7 @@ export default function App() {
   const [batch, setBatch] = useState<string[] | null>(null);
   const [busy, setBusy] = useState('');
   const [printUrl, setPrintUrl] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<Pending | null>(null);
   const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem(SEEN_KEY) ?? '0'));
   const saveBtn = useRef<HTMLButtonElement>(null);
   const toyInput = useRef<HTMLInputElement>(null);
@@ -42,6 +48,22 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Coming back from Gemini (or the iPad reopening the app): straight to Paste Picture.
+  useEffect(() => {
+    if (HAS_RELAY) return;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      const p = loadPending();
+      if (!p) return;
+      setHandoff(p);
+      setLocked(false);
+      setDialog('make');
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
 
   const setTrace = useCallback((t: TraceState | null) => {
     setTraceState(t);
@@ -123,6 +145,7 @@ export default function App() {
     } else if (t === 'add') {
       setDialog('add');
     } else if (t === 'make') {
+      setHandoff(loadPending());
       setDialog('make');
     } else if (t === 'save') {
       setDialog('save');
@@ -220,7 +243,7 @@ export default function App() {
       : view === 'gallery' ? 'gallery'
         : view === 'batch' ? 'add'
           : record?.source === 'toy' ? 'toy'
-            : record?.source === 'made' && CAN_MAKE ? 'make' : null;
+            : record?.source === 'made' ? 'make' : null;
 
   return (
     <div className="app">
@@ -236,14 +259,15 @@ export default function App() {
         <BatchScreen key={batch.join()} ids={batch} onSaved={refresh} onFinish={() => showMine('Texta')} />
       )}
 
-      <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} canMake={CAN_MAKE} onTool={onTool} />
+      <Toolbar ref={saveBtn} active={active} hidden={locked} canTrace={!!trace} onTool={onTool} />
 
       {dialog === 'add' && (
         <AddPhotosDialog onClose={() => setDialog(null)} onAdd={addFiles} />
       )}
-      {dialog === 'make' && (
-        <MakePictureDialog onClose={() => setDialog(null)} onKeep={keepMade} />
-      )}
+      {dialog === 'make' && (HAS_RELAY
+        ? <MakePictureDialog onClose={() => setDialog(null)} onKeep={keepMade} />
+        : <GeminiHandoffDialog key={handoff?.at ?? 'new'} pending={handoff}
+            onClose={() => { setHandoff(null); setDialog(null); }} onKeep={(p, w) => { setHandoff(null); keepMade(p, w); }} />)}
       {dialog === 'save' && trace && (
         <SavePopover anchor={saveBtn.current?.getBoundingClientRect() ?? null} make={makeOutline}
           onClose={() => setDialog(null)} onPrint={setPrintUrl} />
