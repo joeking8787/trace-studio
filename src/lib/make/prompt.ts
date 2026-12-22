@@ -4,12 +4,12 @@
  */
 export function buildPrompt(words: string): string {
   return [
-    "A simple black-and-white line drawing for a young child to trace, like a page from a children's colouring book.",
+    "A simple black-and-white line drawing for a child to trace, like a page from a children's colouring book.",
     `The picture: ${words}.`,
     'Thick, clean, smooth black outlines on a plain white background.',
     'No shading, no grey, no colour, no filled-in areas, no text, no letters, no border or frame.',
     'Cute and friendly, centred, filling most of the page, with only a few small details.',
-    'Wholesome and suitable for a five-year-old.',
+    'Wholesome and suitable for children.',
   ].join(' ');
 }
 

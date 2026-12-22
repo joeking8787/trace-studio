@@ -1,6 +1,7 @@
 # Spec: Make a Picture (Gemini line drawings)
 
-Date: 2026-12-22 · Status: built
+Date: 2026-12-22 · Status: built · Without a relay, the toolbar button now opens the
+[Gemini app hand-off](2026-12-22-gemini-handoff-design.md) instead of being hidden.
 
 ## Goal
 

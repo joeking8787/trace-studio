@@ -91,9 +91,9 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: var(--paper); border: var(--line); border-radius: 22px; box-shadow: var(--pop-3);
   transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-/* Six tools (Make a Picture set up): a little wider, and labels may wrap on narrow screens. */
-.toolbar.six { width: min(1080px, calc(100% - 32px)); gap: 6px; }
-.toolbar.six .tool { gap: 6px; padding: 0 6px; }
+/* Six tools: a little wider, and labels may wrap on narrow screens. */
+.toolbar { width: min(1080px, calc(100% - 32px)); gap: 6px; }
+.toolbar .tool { gap: 6px; padding: 0 6px; }
 .toolbar.hidden { transform: translate(-50%, calc(-100% - 60px)); }
 .tool {
   flex: 1 1 0; min-width: 0; height: 56px;
@@ -344,6 +344,14 @@ button:disabled { cursor: default; opacity: 0.45; }
 .make-drawing { font: 600 34px var(--f-hand); color: var(--ink); }
 .make-pencil { color: var(--butter-ink); animation: scribble 0.9s ease-in-out infinite alternate; }
 @keyframes scribble { from { transform: translate(-22px, 4px) rotate(-8deg); } to { transform: translate(22px, -4px) rotate(8deg); } }
+a.btn { text-decoration: none; white-space: nowrap; }
+.btn.is-off { opacity: 0.45; pointer-events: none; }
+.make-steps {
+  margin: 0; padding: 14px 18px 14px 44px; background: #ffffff; border: 1.5px dashed #ded3c3; border-radius: 18px;
+  display: grid; gap: 6px; font-size: 17px; color: var(--ink);
+}
+.make-back { min-height: 220px; gap: 18px; padding: 20px; }
+.make-paste { height: 64px; font-size: 21px; padding: 0 28px; }
 .make-result { padding: 12px; min-height: 0; flex: 1; }
 .make-result img { display: block; max-width: 100%; max-height: min(52vh, 520px); object-fit: contain; }
 
@@ -396,8 +404,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   .tool { font-size: 15px; gap: 5px; }
   .tool svg { width: 22px; height: 22px; }
   .controls { flex-wrap: wrap; gap: 16px; }
-  .toolbar.six .tool { gap: 5px; padding: 0 5px; }
-  .toolbar.six .tool span { white-space: normal; line-height: 1.05; text-align: left; }
+  .toolbar .tool { gap: 5px; padding: 0 5px; }
+  .toolbar .tool span { white-space: normal; line-height: 1.05; text-align: left; }
 }
 @media (max-width: 640px) {
   .tool span { display: none; }

@@ -26,29 +26,37 @@ of not being used.
 
 ## What works offline
 
-Everything except Make a Picture: the Gallery, Take Toy Photo, Add Photos (from Photos
+Everything except making new pictures with Make a Picture: the Gallery, Take Toy Photo, Add Photos (from Photos
 or Files), Texta Colour, Lock Screen, and Save Outline (Save Image, Copy, Print).
 Drawings already made with Make a Picture work offline too.
 
 All pictures are stored on the iPad itself (IndexedDB). Nothing is uploaded; Make a
 Picture sends only the words asked for.
 
-## Make a Picture (online, needs a one-time setup)
+## Make a Picture (online)
 
-Evelyn says or types what she'd like to trace ("a bunny riding a bike"), taps
-**Draw it!**, and Google Gemini draws it as a simple black-outline colouring page. She
-taps **Trace it!** to keep it (it goes in the Gallery with a **MADE** tag and opens on
-the tracing screen), or **Try Again** for a new drawing. Nothing is kept until then.
+Evelyn says or types what she'd like to trace ("a bunny riding a bike"), and Google Gemini
+draws it as a simple black-outline colouring page. Kept drawings go in the Gallery with a
+**MADE** tag and open on the tracing screen; they work offline afterwards.
 
-- Tap the microphone on the iPad keyboard to say it; the idea chips fill in suggestions.
-- Words on a kid-safety list are refused kindly before anything is sent, and checked
-  again by the relay; Gemini's strictest safety settings are on too.
-- Up to 20 new pictures a day on the iPad (the relay has its own limit as well).
-- Offline, it says to ask a grown-up to connect the iPad.
+**With the Gemini app (how it works now, no setup, no extra cost)**
 
-The button appears only after a grown-up sets up a Gemini API key and the small relay
-in [`worker/`](worker/README.md) (about 20 minutes, once). A Gemini app subscription
-doesn't cover it; the API costs a few cents per picture, so set a budget as described.
+1. Tap **Make a Picture**, say or type what to draw (or tap an idea), tap **Open Gemini**.
+   The app copies a full colouring-page request and opens Gemini.
+2. In Gemini, tap the message box, **Paste**, and send. When the picture comes, **press and
+   hold** it and tap **Copy**.
+3. Come back to Trace Studio: it opens at **Got your picture?** Tap **Paste Picture**
+   (tap the small Paste bubble the iPad shows). If Copy wasn't there, save the picture to
+   Photos instead and tap **Choose from Photos**.
+
+Words on a kid-safety list are refused before anything is copied. Guided Access (below)
+stops app switching, so turn it off to use this. Whether the link opens the Gemini app or
+the Gemini website is up to the iPad; both work.
+
+**Built in (optional)**: with a Gemini API key and the small relay in
+[`worker/`](worker/README.md), Make a Picture draws inside the app in one tap, with daily
+limits. The API costs a few cents per picture (no monthly fee); a Gemini app subscription
+doesn't cover it. Once set up, the button uses this instead of the Gemini app.
 
 ## The Gallery
 
