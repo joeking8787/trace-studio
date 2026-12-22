@@ -16,7 +16,12 @@ const CHIP_COLOR: Record<string, string> = {
 const TAG = {
   photo: { cls: 'pic', label: 'PICTURE' },
   texta: { cls: 'tx', label: 'TEXTA' },
+  made: { cls: 'made', label: 'MADE' },
 } as const;
+
+/** The tag on a tile: MADE for Make a Picture drawings, else PICTURE or TEXTA. */
+export const tagOf = (kind: 'photo' | 'texta', rec: PictureRecord) =>
+  TAG[kind === 'photo' && rec.source === 'made' ? 'made' : kind];
 
 const tilt = (i: number) => TILTS[(i + Math.floor(i / 5)) % 5];
 
@@ -174,7 +179,8 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
   const rec = item.kind === 'stencil' ? undefined : item.rec;
   const url = useBlobUrl(item.kind === 'photo' ? rec?.photo : rec?.texta);
   const name = item.kind === 'stencil' ? item.s.name : item.rec.name;
-  const what = item.kind === 'stencil' ? '' : item.kind === 'photo' ? ' picture' : ' texta colouring';
+  const what = item.kind === 'stencil' ? '' : item.kind === 'texta' ? ' texta colouring'
+    : item.rec.source === 'made' ? ' drawing' : ' picture';
   const locked = selecting && item.kind === 'stencil';
   return (
     <button className={`tile${picked ? ' picked' : ''}${selected ? ' selected' : ''}`}
@@ -187,8 +193,8 @@ function Tile({ item, i, picked, selecting, selected, onClick }: {
         <StencilArt s={item.s} label={false} size={item.s.src ? 118 : 96} />
       ) : (
         <>
-          <span className={`tile-tag ${TAG[item.kind].cls}`} style={{ zIndex: 1 }}>{TAG[item.kind].label}</span>
-          <div className="tile-photo">{url && <img src={url} alt="" />}</div>
+          <span className={`tile-tag ${tagOf(item.kind, item.rec).cls}`} style={{ zIndex: 1 }}>{tagOf(item.kind, item.rec).label}</span>
+          <div className={`tile-photo${item.kind === 'photo' && item.rec.source === 'made' ? ' made' : ''}`}>{url && <img src={url} alt="" />}</div>
         </>
       )}
       <span className="tile-name">{name}</span>

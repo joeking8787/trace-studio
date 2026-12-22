@@ -9,6 +9,12 @@ for what the app does and how it is put on the iPad.
 - **Works offline, always.** Everything runs on the device: no servers, no network calls,
   no online APIs, no fonts or scripts from a CDN. New assets must be precached
   (`vite.config.ts` → `injectManifest.globPatterns`).
+- **One exception: Make a Picture** (added 2026-12-22 at the user's request). It talks
+  only to the user's own relay (`worker/`, Cloudflare Worker holding the Gemini key),
+  whose address comes from `VITE_PICTURE_RELAY` at build time (GitHub variable
+  `PICTURE_RELAY_URL`). With no address the button is hidden; offline it says so kindly.
+  Safety words are checked in the app and again in the relay (`src/lib/make/safety.ts`);
+  daily limits in both. Don't add other network features without being asked.
 - **Updates must never touch the user's things.** Pictures, drawings and settings live in
   IndexedDB/localStorage only, never in Cache Storage. The service worker (`src/sw.ts`)
   deletes only outdated `app-shell-*` caches (rule in `src/lib/sw-caches.ts`). Hold off the
@@ -16,7 +22,7 @@ for what the app does and how it is put on the iPad.
   (`src/lib/sw-register.ts`), as `BatchScreen` does.
 - **Kid-friendly.** Plain words a child or parent understands in the UI ("Colouring it in
   with textas…", not "Processing"). Big touch targets. Nothing that can lead out of the app.
-- **Texta Colour is the one picture transformation** (`src/lib/texta.ts`, run in a worker
+- **Texta Colour is the one picture transformation** of stored pictures (`src/lib/texta.ts`, run in a worker
   by `src/lib/restyle/`). Black Sketch and Search Online were removed on purpose
   (2026-12-20); don't bring them back unless asked.
 - Pictures are never changed: transformations are kept next to the picture in its record.
@@ -65,7 +71,8 @@ them unless a decision is genuinely the user's to make.
 
 - `src/App.tsx`: screens and flows (Gallery, Stage, colouring many pictures, dialogs).
 - `src/components/`: `Stage` (tracing screen), `GalleryScreen`, `BatchScreen`
-  (colouring many pictures), `AddPhotosDialog`, `SavePopover`, `Toolbar`, `StencilArt`.
+  (colouring many pictures), `AddPhotosDialog`, `MakePictureDialog`, `SavePopover`,
+  `Toolbar`, `StencilArt`.
 - `src/lib/texta.ts`: the Texta Colour filter (pure code, tested without a browser).
 - `src/lib/restyle/`: worker engine, client with page fallback, image IO, filters.
 - `src/lib/db.ts` (IndexedDB), `trace.ts` (what's on the tracing screen), `export.ts`
@@ -73,4 +80,6 @@ them unless a decision is genuinely the user's to make.
 - `src/sw.ts` (service worker), `src/lib/sw-register.ts` (registration, update checks,
   reload once), `src/lib/sw-caches.ts` (cache names, cleanup rule).
 - `src/data/stencils.ts` + `public/library/`: the built-in drawings.
+- `src/components/MakePictureDialog.tsx`, `src/lib/make/` (safety words and ideas, the
+  prompt, the relay client and daily count), `worker/` (the relay and its setup README).
 - `docs/plans/`, `docs/specs/`: plans and design specs, newest dated last.
